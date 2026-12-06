@@ -540,3 +540,9 @@ body.admin { background: #f3f2ee; min-height: 100vh; font-size: 14px; }
 .proj .pverdict { font-size: clamp(32px, 4.5vw, 64px); font-weight: 700; color: #e3cc95; margin: 2vh 0; }
 .proj .palive { margin-top: 3vh; font-size: clamp(20px, 2.4vw, 34px); letter-spacing: .1em; }
 .proj .palive b { font-family: "Playfair Display", serif; font-size: 1.8em; color: #e3cc95; margin: 0 6px; }
+.fore .fwait { position: absolute; bottom: 30px; left: 0; right: 0; font-family: var(--sans); font-size: 13px; letter-spacing: .4em; color: rgba(255, 255, 255, .55); }
+.proj .pbigteam { font-family: "Cormorant Garamond", serif; letter-spacing: .3em; color: #e3cc95; font-size: clamp(22px, 2.6vw, 38px); margin-top: 3vh; }
+.proj .pbigteam b { font-family: "Playfair Display", serif; letter-spacing: 0; color: #fff; font-size: 2.6em; margin-left: 10px; vertical-align: -.15em; }
+.proj .phints { max-width: 1100px; margin: 2vh auto 0; text-align: left; }
+.proj .phints .phint { font-size: clamp(26px, 3.2vw, 48px); margin: 2.2vh 0; }
+.proj .phints .pnone { text-align: center; }

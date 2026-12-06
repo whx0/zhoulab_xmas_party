@@ -115,7 +115,7 @@ function render() {
   else body = viewHome();
   patch(app, top() + body + (L.err ? `<div class="err">${esc(L.err)}</div>` : ''));
   if (ph === 'spot') drawMarks();
-  wake(ph === 'line' && !!st.lineStartAt);
+  wake(ph === 'line' && !!st.lineRun?.[U()?.team]?.dealAt);
   tick();
 }
 
@@ -265,12 +265,14 @@ function viewLine() {
   const st = S.state, u = U(), n = S.lineNum, now = db.now();
   const h = hd(t('stageLine'), title('line'), subOf('line', t('subLine')));
   if (!u.team) return h + rtop('line') + bottom(waiting('NO TEAM', t('noTeam')));
-  if (!st.lineStartAt || n == null) return h + rtop('line') + bottom(waiting('READY', t('lineReady')));
-  if (now < st.lineStartAt) return `<div class="fore count"><div class="fteam">TEAM ${esc(sid(u.team))}</div><div class="fc" data-cd="${st.lineStartAt}"></div>
+  const r = st.lineRun?.[u.team] || {}, mine = st.lineTeam === u.team;
+  if (!r.dealAt || n == null) return h + (mine ? `<div class="alive">${ICON.users}${t('lineYourTurn')}</div>` : '') + rtop('line') + bottom(waiting(mine ? 'YOUR TURN' : 'WAITING', mine ? t('lineReady') : t('lineWaitTeam')));
+  const tm = `<div class="fteam">TEAM ${esc(sid(u.team))}</div>`;
+  if (now < r.dealAt) return `<div class="fore count">${tm}<div class="fc" data-cd="${r.dealAt}"></div>
     <div class="fmsg">${t('lineCount')}</div><div class="fsub">${t('lineNoPeek')}</div>${testLink()}</div>`;
-  const open = st.lineOpen && now < (st.lineEndAt || 0);
-  return `<div class="fore ${open ? '' : 'done'}"><div class="fteam">TEAM ${esc(sid(u.team))}</div><div class="fnum">${esc(String(n))}</div>
-    ${open ? cdBar(st.lineStartAt, st.lineEndAt, 'fcd') : `<div class="fmsg">${t('lineCheck')}</div>`}${testLink()}</div>`;
+  const open = r.open && now < (r.endAt || 0);
+  const foot = open ? cdBar(r.startAt, r.endAt, 'fcd') : r.startAt ? `<div class="fmsg">${t('lineCheck')}</div>` : `<div class="fwait">READY</div>`;
+  return `<div class="fore ${r.startAt && !open ? 'done' : ''}">${tm}<div class="fnum">${esc(String(n))}</div>${foot}${testLink()}</div>`;
 }
 // 画面が消えないようにする（おでこ整列の間だけ）
 let wakeLock = null;

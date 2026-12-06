@@ -383,24 +383,37 @@ function giftCard(pid, g, n) {
 const teamIds = () => Object.keys(S.teams || {}).sort((a, b) => +sid(a) - +sid(b));
 const teamNums = tid => Object.keys(S.teams?.[tid]?.members || {}).map(k => ({ k, n: S.line?.nums?.[k] })).filter(x => x.n != null).sort((a, b) => a.n - b.n);
 const projBtns = kind => `${b('projwin', '🖥 投影画面を別ウィンドウで開く', `data-k="${kind}"`, 'main')} ${b('projhere', 'この画面で投影表示', `data-k="${kind}"`)}`;
+// 各チームの進行状況は state.lineRun.{tid} = { dealAt, startAt, endAt, open, hint }
+const lineRun = tid => S.state?.lineRun?.[tid] || {};
+function lineStatus(tid) {
+  const r = lineRun(tid), j = S.line?.judge?.[tid], now = db.now();
+  if (j === true) return ['成功', 'ok']; if (j === false) return ['失敗', 'ng'];
+  if (r.open && now < (r.endAt || 0)) return ['進行中', 'live'];
+  if (r.startAt) return ['終了', 'end']; if (r.dealAt) return ['配布済み', 'dealt']; return ['まだ', ''];
+}
 function pgLine() {
-  const st = S.state || {}, ln = S.line || {}, judge = ln.judge || {}, now = db.now();
-  const started = st.phase === 'line' && !!st.lineStartAt, open = started && st.lineOpen && now < (st.lineEndAt || 0);
-  const graded = !!S.results?.r2line, hint = st.lineHint || 0, ids = teamIds();
-  const judged = ids.filter(t => judge[t] != null).length;
-  return head('チーム戦・おでこ整列', 'スマホに1〜100の数字が出ます（チーム内で重複なし）。おでこに当てて、自分の数字は見ずに小さい順に並びます。<br>ヒントは投影画面に、チームごとに1つずつ出せます。答え合わせはスマホを下ろすだけ。成功したチームの全員に得点が入ります。')
+  const st = S.state || {}, judge = S.line?.judge || {}, now = db.now(), ids = teamIds();
+  const cur = ids.includes(st.lineTeam) ? st.lineTeam : null, r = cur ? lineRun(cur) : {};
+  const dealt = !!r.dealAt, open = !!(r.open && now < (r.endAt || 0)), ended = !!r.startAt && !open, hint = r.hint || 0, j = cur ? judge[cur] : null;
+  const graded = !!S.results?.r2line, judged = ids.filter(t => judge[t] != null).length;
+  const pick = `<div class="rowf" style="gap:8px">${ids.map(tid => { const [lb, c] = lineStatus(tid);
+    return b('lineteam', `チーム${esc(sid(tid))}（${lb}）`, `data-t="${tid}"`, tid === cur ? 'main' : c === 'ok' || c === 'ng' ? 'on' : ''); }).join(' ') || '<span class="muted">チームがありません</span>'}</div>`;
+  const T = cur ? `チーム${esc(sid(cur))}` : 'チーム';
+  return head('チーム戦・おでこ整列', 'チームごとに1チームずつ行います。スマホに1〜100の数字が出ます（チーム内で重複なし）。おでこに当てて、自分の数字は見ずに小さい順に並びます。<br>ヒントは投影画面に出ます。答え合わせはスマホを下ろすだけ。成功したチームの全員に得点が入ります。')
     + `<div class="steps">
       ${step(1, '参加者の画面を「おでこ整列」にする（ルールを表示）', '', phaseBtn('line'), st.phase === 'line' ? 'done' : 'now')}
-      ${step(2, '数字を配ってスタート', `時間 <input id="linemin" class="s" type="number" step="0.5" value="${L.lineMin ?? S.cfg.lineSec / 60}" data-keep> 分　スマホに「おでこに当てて！」と5秒数えてから数字が出ます。${open ? `<br>🟢 進行中 残り ${timer(st.lineEndAt)} 秒` : ''}`,
-        open ? b('lineend', '⏹ 完了（ここで締める）', '', 'warn') : b('linestart', started ? '▶ 数字を配り直してスタート' : '▶ 数字を配ってスタート', '', 'main big'), open ? 'now' : started ? 'done' : '')}
-      ${step(3, 'ヒントを1つずつ公開（投影画面に出ます）', `いま ${hint} / 3 個公開中　${projBtns('line')}`, [1, 2, 3].map(n => b('linehint', `ヒント${n}`, `data-n="${n}"`, hint >= n ? 'on' : n === hint + 1 ? 'main' : '')).join(' ') + (hint ? ' ' + b('linehint', '隠す', 'data-n="0"') : ''), started && hint < 3 ? 'now' : hint ? 'done' : '')}
-      ${step(4, 'スマホを下ろして答え合わせ → チームごとに成功／失敗を判定', `判定済み ${judged} / ${ids.length} チーム（下の表のボタン）`, '', started && !open && judged < ids.length ? 'now' : judged && judged === ids.length ? 'done' : '')}
-      ${step(5, '採点して、スマホに結果を表示', `成功チームの全員に +${fmtN(S.cfg.lineWin)} 点、失敗は 0 点。`, graded ? `<span class="ok">✓ 採点済み</span> ${b('gradeline', 'やり直す')}` : b('gradeline', '✅ 採点する', '', 'main big'), graded ? 'done' : judged && judged === ids.length ? 'now' : '')}</div>`
-    + box('チームごとの数字・ヒント・判定', ids.length ? `<div class="scroll"><table class="tbl"><tr><th>チーム</th><th>正しい並び（小さい順）</th><th>ヒント</th><th>判定</th></tr>
-      ${ids.map(tid => { const nums = teamNums(tid), hs = lineHints(nums.map(x => x.n)), j = judge[tid];
-        return `<tr><td>${tb(tid)}</td><td>${nums.length ? nums.map(x => `<b style="font-size:18px">${x.n}</b> <span class="hint">${esc(name(x.k))}</span>`).join('　→　') : '<span class="muted">未配布</span>'}</td>
-          <td class="hint">${hs.map((h, i) => `<div style="${i < hint ? '' : 'opacity:.45'}">${i + 1}. ${esc(h.ja)}</div>`).join('')}</td>
-          <td style="white-space:nowrap">${b('linejudge', '○ 成功', `data-t="${tid}" data-v="1"`, j === true ? 'main' : '')} ${b('linejudge', '× 失敗', `data-t="${tid}" data-v="0"`, j === false ? 'warn' : '')}</td></tr>`; }).join('')}</table></div>` : '<p class="muted">チームがありません</p>');
+      ${step(2, 'やるチームを選ぶ（投影画面にもこのチームが出ます）', pick, projBtns('line'), cur ? 'done' : st.phase === 'line' ? 'now' : '')}
+      ${cur ? `
+      ${step(3, `${T}に数字を配る`, '選んだチームのスマホに「おでこに当てて！」と5秒数えてから数字が出ます。ほかのチームのスマホには出ません。', dealt && !r.startAt ? `<span class="ok">✓ 配布済み</span> ${b('linedeal', '配り直す')}` : !dealt ? b('linedeal', '🎲 数字を配る', '', 'main big') : '', dealt ? 'done' : 'now')}
+      ${step(4, `${T}のスタート`, `時間 <input id="linemin" class="s" type="number" step="0.5" value="${L.lineMin ?? S.cfg.lineSec / 60}" data-keep> 分${open ? `<br>🟢 進行中 残り ${timer(r.endAt)} 秒` : ended ? '<br>終了しました' : ''}`,
+        open ? b('lineend', '⏹ 完了（ここで締める）', '', 'warn') : dealt && !r.startAt ? b('linego', '▶ スタート', '', 'main big') : ended ? b('linego', 'もう一度スタート') : '', open ? 'now' : ended ? 'done' : dealt ? 'now' : '')}
+      ${step(5, 'ヒントを1つずつ公開（投影画面に出ます）', `いま ${hint} / 3 個公開中`, [1, 2, 3].map(n => b('linehint', `ヒント${n}`, `data-n="${n}"`, hint >= n ? 'on' : n === hint + 1 ? 'main' : '')).join(' ') + (hint ? ' ' + b('linehint', '隠す', 'data-n="0"') : ''), open && hint < 3 ? 'now' : hint ? 'done' : '')}
+      ${step(6, 'スマホを下ろして答え合わせ → 判定', `${T}は${j === true ? '<b>成功</b>' : j === false ? '<b>失敗</b>' : 'まだ判定していません'}`, `${b('linejudge', '○ 成功', `data-t="${cur}" data-v="1"`, j === true ? 'main' : '')} ${b('linejudge', '× 失敗', `data-t="${cur}" data-v="0"`, j === false ? 'warn' : '')}`, ended && j == null ? 'now' : j != null ? 'done' : '')}` : ''}
+      ${step(cur ? 7 : 3, '全チームが終わったら採点して、スマホに結果を表示', `判定済み ${judged} / ${ids.length} チーム。成功チームの全員に +${fmtN(S.cfg.lineWin)} 点、失敗は 0 点。`, graded ? `<span class="ok">✓ 採点済み</span> ${b('gradeline', 'やり直す')}` : b('gradeline', '✅ 採点する', '', judged && judged === ids.length ? 'main big' : ''), graded ? 'done' : judged && judged === ids.length ? 'now' : '')}</div>`
+    + box('全チームの数字・ヒント・判定', ids.length ? `<div class="scroll"><table class="tbl"><tr><th>チーム</th><th>状態</th><th>正しい並び（小さい順）</th><th>ヒント</th></tr>
+      ${ids.map(tid => { const nums = teamNums(tid), hs = lineHints(nums.map(x => x.n)), h = lineRun(tid).hint || 0, [lb] = lineStatus(tid);
+        return `<tr class="${tid === cur ? 'sel' : ''}"><td>${tb(tid)}</td><td>${lb}</td><td>${nums.length ? nums.map(x => `<b style="font-size:18px">${x.n}</b> <span class="hint">${esc(name(x.k))}</span>`).join('　→　') : '<span class="muted">未配布</span>'}</td>
+          <td class="hint">${hs.map((x, i) => `<div style="${i < h ? '' : 'opacity:.45'}">${i + 1}. ${esc(x.ja)}</div>`).join('')}</td></tr>`; }).join('')}</table></div>` : '<p class="muted">チームがありません</p>');
 }
 
 // ===== 本番：少数決サバイバル =====
@@ -443,12 +456,14 @@ function projView() {
 }
 const mmss = ms => { const s2 = Math.max(0, Math.ceil(ms / 1000)); return `${Math.floor(s2 / 60)}:${String(s2 % 60).padStart(2, '0')}`; };
 function projLine() {
-  const st = S.state || {}, now = db.now(), hint = st.lineHint || 0, ids = teamIds();
-  const started = !!st.lineStartAt, open = started && st.lineOpen && now < (st.lineEndAt || 0);
-  const clock = !started ? '' : now < st.lineStartAt ? `<div class="pclock">READY</div>` : open ? `<div class="pclock" data-pclock="${st.lineEndAt}"></div>` : `<div class="pclock up">TIME UP</div>`;
-  return `<div class="ph"><div class="pe">TEAM GAME</div><div class="pt">Forehead <em>Lineup</em></div><div class="ps">おでこ整列 · 小さい順に並ぼう</div></div>${clock}
-    <div class="pteams">${ids.map(tid => { const hs = lineHints(teamNums(tid).map(x => x.n));
-      return `<div class="pteam"><div class="pn">TEAM <b>${esc(sid(tid))}</b></div>${hint && hs.length ? hs.slice(0, hint).map((h, i) => `<div class="phint"><span>${i + 1}</span><div>${esc(h.ja)}<small>${esc(h.en)}</small></div></div>`).join('') : '<div class="pnone">HINT —</div>'}</div>`; }).join('')}</div>`;
+  const st = S.state || {}, now = db.now(), tid = st.lineTeam, r = tid ? lineRun(tid) : {}, hint = r.hint || 0;
+  const head0 = `<div class="ph"><div class="pe">TEAM GAME</div><div class="pt">Forehead <em>Lineup</em></div><div class="ps">おでこ整列 · 小さい順に並ぼう</div></div>`;
+  if (!tid || !S.teams?.[tid]) return head0;
+  const open = r.open && now < (r.endAt || 0);
+  const clock = open ? `<div class="pclock" data-pclock="${r.endAt}"></div>` : r.startAt ? `<div class="pclock up">TIME UP</div>` : r.dealAt ? `<div class="pclock up">READY</div>` : '';
+  const hs = lineHints(teamNums(tid).map(x => x.n));
+  return head0 + `<div class="pbigteam">TEAM <b>${esc(sid(tid))}</b></div>` + clock
+    + `<div class="phints">${hint && hs.length ? hs.slice(0, hint).map((h, i) => `<div class="phint"><span>${i + 1}</span><div>${esc(h.ja)}<small>${esc(h.en)}</small></div></div>`).join('') : '<div class="pnone">HINT —</div>'}</div>`;
 }
 function projMinor() {
   const m = S.minor || {}, q = m.q, now = db.now(), N = S.cfg.minorRounds, alive = minorAlive();
@@ -733,18 +748,22 @@ const ACT = {
   giftskip: el => giftStep(`gift/g${el.dataset.n}/${el.dataset.p}`, true),
 
   // ---- おでこ整列 ----
-  async linestart() {
-    const ids = teamIds(); if (!ids.length) return alert('チームがありません');
-    if (S.line?.nums && !confirm('数字を配り直してスタートしますか？（前の数字と判定は消えます）')) return;
-    const min = +val('linemin') || S.cfg.lineSec / 60, nums = {};
-    for (const tid of ids) Object.assign(nums, lineDeal(Object.keys(S.teams[tid].members || {})));
-    await db.set('line', { nums });
-    await setPoints('r2line', {}); await db.set('results/r2line', null);
-    const start = db.now() + 5000;
-    await setState({ phase: 'line', lineOpen: true, lineStartAt: start, lineEndAt: start + min * 60000, lineHint: 0, result: null });
+  lineteam: el => setState({ phase: 'line', lineTeam: el.dataset.t, result: null }),
+  async linedeal() {
+    const tid = S.state?.lineTeam; if (!tid || !S.teams?.[tid]) return alert('先にチームを選んでください');
+    const mem = Object.keys(S.teams[tid].members || {}); if (!mem.length) return alert('このチームにメンバーがいません');
+    if (lineRun(tid).dealAt && !confirm(`チーム${sid(tid)}の数字を配り直しますか？`)) return;
+    const up = {}; for (const [k, n] of Object.entries(lineDeal(mem))) up[`nums/${k}`] = n;
+    up[`judge/${tid}`] = null; await db.update('line', up);
+    await setState({ phase: 'line', [`lineRun/${tid}`]: { dealAt: db.now() + 5000, hint: 0 } });
   },
-  lineend: () => setState({ lineOpen: false }),
-  linehint: el => setState({ lineHint: +el.dataset.n }),
+  async linego() {
+    const tid = S.state?.lineTeam, r = lineRun(tid); if (!r.dealAt) return alert('先に数字を配ってください');
+    const min = +val('linemin') || S.cfg.lineSec / 60, start = Math.max(db.now(), r.dealAt);
+    await setState({ [`lineRun/${tid}/startAt`]: start, [`lineRun/${tid}/endAt`]: start + min * 60000, [`lineRun/${tid}/open`]: true });
+  },
+  lineend: () => setState({ [`lineRun/${S.state?.lineTeam}/open`]: false }),
+  linehint: el => setState({ [`lineRun/${S.state?.lineTeam}/hint`]: +el.dataset.n }),
   linejudge: el => { const tid = el.dataset.t, v = el.dataset.v === '1'; return db.set(`line/judge/${tid}`, S.line?.judge?.[tid] === v ? null : v); },
   async gradeline() {
     const judge = S.line?.judge || {}, pmap = {}, res = {};
@@ -752,7 +771,7 @@ const ACT = {
     if (miss.length && !confirm(`まだ判定していないチームがあります（チーム${miss.map(sid).join('、')}）。失敗として採点しますか？`)) return;
     for (const tid of teamIds()) for (const k of Object.keys(S.teams[tid].members || {})) { const ok = judge[tid] === true; pmap[k] = ok ? S.cfg.lineWin : 0; res[k] = { ok, pts: pmap[k] }; }
     await setPoints('r2line', pmap); await db.set('results/r2line', res);
-    await setState({ result: 'r2line', lineOpen: false });
+    await setState({ result: 'r2line' });
   },
   // ---- 少数決 ----
   async msave() {
@@ -896,7 +915,7 @@ setInterval(async () => {
       if (q.open && q.limit && now > q.startAt + q.limit * 1000 + 1500) await db.update('questions/' + qid, { open: false });
     if (st.toolOpen && now > st.toolEndAt) await setState({ toolOpen: false });
     if (st.spotOpen && now > st.spotEndAt) await setState({ spotOpen: false });
-    if (st.lineOpen && now > st.lineEndAt) await setState({ lineOpen: false });
+    for (const [tid, r] of Object.entries(st.lineRun || {})) if (r.open && now > r.endAt) await setState({ [`lineRun/${tid}/open`]: false });
     const mq = S.minor?.q;
     if (mq?.open && now > mq.startAt + mq.limit * 1000 + 1500) await db.update('minor/q', { open: false });
     else if (mq && !mq.open && !mq.judged) await minorJudgeNow();

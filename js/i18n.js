@@ -97,6 +97,8 @@ const T = {
   subLine: { ja: '自分の数字は見ないで、小さい順に並ぼう', en: 'Don’t look at your own number — line up from smallest', zh: '不要看自己的数字，按从小到大排队' },
   noTeam: { ja: 'チームがありません。幹事に伝えてください', en: 'You have no team. Please tell the host', zh: '你还没有队伍，请告诉主持人' },
   lineReady: { ja: 'スタートを待っています', en: 'Waiting for the start', zh: '等待开始' },
+  lineYourTurn: { ja: 'あなたのチームの番です', en: 'It’s your team’s turn', zh: '轮到你们队了' },
+  lineWaitTeam: { ja: 'あなたのチームの番を待っています', en: 'Waiting for your team’s turn', zh: '请等待轮到你们队' },
   lineCount: { ja: 'スマホをおでこに当てて！', en: 'Hold your phone to your forehead!', zh: '把手机贴在额头上！' },
   lineNoPeek: { ja: '自分の画面は見ないでください', en: 'Don’t look at your own screen', zh: '不要看自己的屏幕' },
   lineCheck: { ja: 'スマホを下ろして、答え合わせ！', en: 'Lower your phone and check!', zh: '放下手机，核对答案！' },
