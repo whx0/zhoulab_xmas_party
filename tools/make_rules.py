@@ -25,6 +25,14 @@ rules = {"rules": {
     ".validate": "newData.child('t').val() == now"}}},
   "tools": {".read": AUTH, "solo": {"$k": {".write": OWN}}, "draft": {"$t": {".write": LEADER}}, "team": {"$t": {".write": LEADER}}},
   "spot": {".read": AUTH, "$t": {".write": LEADER}},
+  # おでこ整列：自分の数字だけ読める（書くのは管理者だけ）
+  "line": {"nums": {"$k": {".read": OWN}}},
+  # 少数決：状態は全員が読める（書くのは管理者だけ）。投票は自分の分だけ・1回だけ・受付中で生き残っているときだけ
+  "minor": {".read": AUTH},
+  "mvotes": {"$r": {"$k": {
+    ".read": OWN,
+    ".write": f"!data.exists() && {OWN} && root.child('minor/q/open').val() == true && root.child('minor/q/rk').val() == $r && root.child('minor/players/' + $k).exists() && !root.child('minor/out/' + $k).exists()",
+    ".validate": "newData.child('t').val() == now && (newData.child('c').val() == 'A' || newData.child('c').val() == 'B')"}}},
   "gift": {".read": AUTH, "$g": {"$p": {".write": f"data.exists() && {PAIR} && newData.child('a').val() == data.child('a').val() && newData.child('b').val() == data.child('b').val()"}}},
 }}
 open('database.rules.json', 'w').write(json.dumps(rules, ensure_ascii=False, indent=2) + "\n")

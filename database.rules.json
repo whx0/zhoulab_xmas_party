@@ -108,6 +108,25 @@
         ".write": "root.child('users/' + root.child('teams/' + $t + '/leader').val() + '/uid').val() == auth.uid"
       }
     },
+    "line": {
+      "nums": {
+        "$k": {
+          ".read": "root.child('users/' + $k + '/uid').val() == auth.uid"
+        }
+      }
+    },
+    "minor": {
+      ".read": "auth != null"
+    },
+    "mvotes": {
+      "$r": {
+        "$k": {
+          ".read": "root.child('users/' + $k + '/uid').val() == auth.uid",
+          ".write": "!data.exists() && root.child('users/' + $k + '/uid').val() == auth.uid && root.child('minor/q/open').val() == true && root.child('minor/q/rk').val() == $r && root.child('minor/players/' + $k).exists() && !root.child('minor/out/' + $k).exists()",
+          ".validate": "newData.child('t').val() == now && (newData.child('c').val() == 'A' || newData.child('c').val() == 'B')"
+        }
+      }
+    },
     "gift": {
       ".read": "auth != null",
       "$g": {

@@ -42,7 +42,7 @@ function syncSubs() {
   want('ctime', me && S.cfg.showRank && st.result ? 'ctime' : null);
   want('question', ph === 'quiz' && st.qid ? 'questions/' + st.qid : null);
   want('myAnswer', ph === 'quiz' && st.qid && me ? `answers/${st.qid}/${me}` : null);
-  const rkey = ph === 'quiz' ? st.qid : ph === 'tools' ? 'r2tools' : ph === 'spot' ? 'r2spot' : null;
+  const rkey = ph === 'quiz' ? st.qid : ph === 'tools' ? 'r2tools' : ph === 'spot' ? 'r2spot' : ph === 'line' ? 'r2line' : ph === 'minor' ? 'r3minor' : null;
   want('myResult', rkey && st.result === rkey && me ? `results/${rkey}/${me}` : null);
   want('toolAssets', ph === 'tools' ? 'assets/tools' : null);
   want('toolSolo', ph === 'tools' && me ? 'tools/solo/' + me : null);
@@ -50,6 +50,10 @@ function syncSubs() {
   want('toolTeam', ph === 'tools' && u?.team ? 'tools/team/' + u.team : null);
   want('spotAsset', ph === 'spot' ? 'assets/spot' : null);
   want('spotMarks', ph === 'spot' && u?.team ? `spot/${u.team}/marks` : null);
+  want('lineNum', ph === 'line' && me ? 'line/nums/' + me : null);
+  want('minor', ph === 'minor' ? 'minor' : null);
+  const mq = S.minor?.q;
+  want('myVote', ph === 'minor' && mq?.rk && me ? `mvotes/${mq.rk}/${me}` : null);
   want('gift', ph === 'gift' && u?.pair && st.giftGame ? `gift/g${st.giftGame}/${u.pair}` : null);
 }
 
@@ -58,7 +62,7 @@ function top() {
   const u = U(), ph = S.state.phase;
   let nm = `<span>${esc(u.name)}</span>`;
   if (ph === 'gift' && u.pair) nm = `<span>${esc(u.name)}<span class="vs">vs</span>${esc(name(partnerOf(u.pair)))}</span>`;
-  else if (u.team && ['tools', 'spot', 'team'].includes(ph)) nm += `<span class="tag">TEAM ${esc(sid(u.team))}</span>`;
+  else if (u.team && ['tools', 'spot', 'team', 'line'].includes(ph)) nm += `<span class="tag">TEAM ${esc(sid(u.team))}</span>`;
   return `<div class="top"><div class="idc" title="${t('yourId')}"><small>ID</small>${esc(sid(me))}</div><div class="nm">${nm}</div>
     <div class="sc"><small>SCORE</small><b>${fmtN(total())}</b></div></div><div class="divider"></div>${langBar()}`;
 }
@@ -102,6 +106,8 @@ function render() {
   else if (ph === 'quiz' && S.question) body = viewQuestion();
   else if (ph === 'tools') body = viewTools();
   else if (ph === 'spot') body = viewSpot();
+  else if (ph === 'line') body = viewLine();
+  else if (ph === 'minor') body = viewMinor();
   else if (ph === 'gift') body = viewGift();
   else if (ph === 'team') body = viewTeam();
   else if (ph === 'pair') body = viewPair();
@@ -109,6 +115,7 @@ function render() {
   else body = viewHome();
   patch(app, top() + body + (L.err ? `<div class="err">${esc(L.err)}</div>` : ''));
   if (ph === 'spot') drawMarks();
+  wake(ph === 'line' && !!st.lineStartAt);
   tick();
 }
 
@@ -192,6 +199,16 @@ const ordinal = n => n + (n % 10 === 1 && n % 100 !== 11 ? 'ST' : n % 10 === 2 &
 function viewResult() {
   const r = S.myResult, ph = S.state.phase;
   const rank = S.cfg.showRank && S.allPoints ? myRank() : null;
+  if (ph === 'line') {
+    return `<div style="height:12px"></div>` + ornamentHTML(`<div class="j ${r.ok ? '' : 'ng'}">${r.ok ? 'Success!' : 'Failed…'}</div><div class="p">+${fmtN(r.pts || 0)}<small>POINTS</small></div>`)
+      + `<div class="chips"><span class="chip">${ICON.users}${r.ok ? t('lineOk') : t('lineNg')}</span>${rank ? `<span class="chip">${ICON.medal}${t('rankNow', { n: rank })}</span>` : ''}</div>`
+      + bottom(waiting('WAITING FOR NEXT', t('waitNext2')));
+  }
+  if (ph === 'minor') {
+    return `<div style="height:12px"></div>` + ornamentHTML(`<div class="j">${r.fin ? 'Survivor!' : 'Nice try'}</div><div class="p">+${fmtN(r.pts || 0)}<small>POINTS</small></div>`)
+      + `<div class="chips"><span class="chip">${ICON.star}${t('survRounds', { n: r.surv ?? 0 })}</span>${rank ? `<span class="chip">${ICON.medal}${t('rankNow', { n: rank })}</span>` : ''}</div>`
+      + bottom(waiting('WAITING FOR NEXT', t('waitNext2')));
+  }
   if (ph === 'tools' || ph === 'spot') {
     return hd(ph === 'tools' ? t('stageNasa') : t('stageSpot'), 'Team <em>Result</em>')
       + wreathHTML(`<div class="lbl">YOUR TEAM IS</div><em>Rank</em><div class="big xl" style="font-size:72px">${r.rank ?? '-'}</div><div class="lbl">${r.rank ? ordinal(r.rank) + ' PLACE' : ''}</div>`, { size: 250 })
@@ -241,6 +258,62 @@ function viewPair() {
   return h + rtop('pair') + `<div class="card lined"><div class="lbl">${t('partnerId')}</div>
     <div class="inline"><div class="field">${ICON.link}<input id="pid" inputmode="numeric" placeholder="ID"></div><button class="btn" data-act="pair">OK</button></div>
     ${u.pairReq ? `<p class="hint" style="text-align:center;letter-spacing:.1em;color:var(--ink2);font-size:12px">${t('waitPartner', { id: esc(sid(u.pairReq)), name: esc(name(u.pairReq)) })}</p>` : ''}</div>` + bottom('');
+}
+
+// ---- チーム戦・おでこ整列 ----
+function viewLine() {
+  const st = S.state, u = U(), n = S.lineNum, now = db.now();
+  const h = hd(t('stageLine'), title('line'), subOf('line', t('subLine')));
+  if (!u.team) return h + rtop('line') + bottom(waiting('NO TEAM', t('noTeam')));
+  if (!st.lineStartAt || n == null) return h + rtop('line') + bottom(waiting('READY', t('lineReady')));
+  if (now < st.lineStartAt) return `<div class="fore count"><div class="fteam">TEAM ${esc(sid(u.team))}</div><div class="fc" data-cd="${st.lineStartAt}"></div>
+    <div class="fmsg">${t('lineCount')}</div><div class="fsub">${t('lineNoPeek')}</div>${testLink()}</div>`;
+  const open = st.lineOpen && now < (st.lineEndAt || 0);
+  return `<div class="fore ${open ? '' : 'done'}"><div class="fteam">TEAM ${esc(sid(u.team))}</div><div class="fnum">${esc(String(n))}</div>
+    ${open ? cdBar(st.lineStartAt, st.lineEndAt, 'fcd') : `<div class="fmsg">${t('lineCheck')}</div>`}${testLink()}</div>`;
+}
+// 画面が消えないようにする（おでこ整列の間だけ）
+let wakeLock = null;
+async function wake(on) {
+  try {
+    if (on && !wakeLock && 'wakeLock' in navigator && document.visibilityState === 'visible') { wakeLock = await navigator.wakeLock.request('screen'); wakeLock.addEventListener('release', () => { wakeLock = null; }); }
+    else if (!on && wakeLock) { const w = wakeLock; wakeLock = null; await w.release(); }
+  } catch { wakeLock = null; }
+}
+
+// ---- 少数決サバイバル ----
+const minorCounts = (res, win) => `<div class="mcount">${['A', 'B'].map(c => `<div class="mc ${win === c ? 'win' : win ? 'lose' : ''}"><span class="ml">${c}</span><b>${res?.[c.toLowerCase()] ?? 0}</b><small>${t('members')}</small></div>`).join('')}</div>`;
+function viewMinor() {
+  const m = S.minor || {}, q = m.q, st = S.state, now = db.now(), N = S.cfg.minorRounds;
+  const h = hd(t('stageMinor'), title('minor'), subOf('minor', t('subMinor')));
+  const tag = q ? `<div class="meta"><span class="t">${t('roundOf', { n: q.r, m: N })}</span></div>` : '';
+  const res = q && m.res?.[q.rk];
+  const outR = m.out?.[me], player = !!m.players?.[me];
+  if (!m.players) return h + rtop('minor', { n: N }) + bottom(waiting('READY', t('waitNext')));
+  if (!player || outR) {
+    return h + tag + `<div class="outcard"><div class="ot">OUT</div><div class="oj">${t('outTitle')} · ${t('sitDown')}</div>${outR ? `<div class="on">${t('outAt', { n: outR })}</div>` : ''}</div>`
+      + (res && q.judged ? minorCounts(res, res.win) : '') + bottom(waiting(m.ended ? 'FINISHED' : 'WATCHING', m.ended ? t('waitResult') : t('waitRound')));
+  }
+  if (m.ended) return h + `<div class="paired"><div class="okmark">${ICON.crown}</div><div class="title">Survivor<em>!</em></div><div class="pok">${t('lastSurvivor')}</div></div>` + bottom(waiting('CONGRATULATIONS', t('waitResult')));
+  const alive = `<div class="alive">${ICON.check}${t('survivor')}</div>`;
+  if (!q) return h + rtop('minor', { n: N }) + alive + bottom(waiting('READY', t('waitRound')));
+  const end = q.startAt + q.limit * 1000;
+  if (q.open && now < end) {
+    if (L.mrk !== q.rk) { L.mrk = q.rk; L.msel = null; }
+    const v = S.myVote;
+    if (v) return h + tag + `<div class="locked"><div class="mopts small">${minorOpt(q, v.c, true, true)}</div><div class="stamp">${ICON.check}ANSWER LOCKED</div><div class="note">${t('locked')}</div></div>` + bottom(waiting('WAITING'));
+    return h + tag + rtop('minor', { n: N }) + ring(q.startAt, end) + `<div class="mopts">${['A', 'B'].map(c => minorOpt(q, c, L.msel === c)).join('')}</div>`
+      + bottom(`<button class="btn" data-act="mvote" ${L.msel ? '' : 'disabled'}>Decide<small>${t('decideSub')}</small></button>`);
+  }
+  if (!q.judged) return h + tag + `<div class="locked"><div class="stamp">${ICON.clock}TIME UP</div><div class="note">${t('counting')}</div></div>` + bottom(waiting('COUNTING'));
+  return h + tag + `<div class="paired"><div class="okmark">${ICON.check}</div><div class="title">Safe<em>!</em></div><div class="pok">${t('survived')}</div></div>`
+    + `<div class="mres">${res?.win ? t('minorWin', { c: res.win }) : t('minorTie')}</div>` + minorCounts(res, res?.win) + bottom(waiting('NEXT ROUND', t('waitRound')));
+}
+const minorOpt = (q, c, on, small = false) => `<div class="mopt ${on ? 'on' : ''}" ${small ? '' : `data-act="mchoose" data-c="${c}"`}><span class="ml">${c}</span><span class="mt">${esc(c === 'A' ? q.a : q.b)}</span>${on && !small ? `<span class="ck">${ICON.check}</span>` : ''}</div>`;
+async function minorVote(auto = false) {
+  const q = S.minor?.q; if (!q?.open || !L.msel || S.myVote || !S.minor?.players?.[me] || S.minor?.out?.[me]) return;
+  if (!auto && db.now() > q.startAt + q.limit * 1000) return;
+  try { if (!(await db.get(`mvotes/${q.rk}/${me}`))) await db.set(`mvotes/${q.rk}/${me}`, { c: L.msel, t: TS }); } catch {}
 }
 
 // ---- R2 道具選び ----
@@ -453,6 +526,8 @@ const ACT = {
   zoom(el) { L.zoom = +el.dataset.z; render(); },
   gnum(el) { L.gsel = +el.dataset.n; render(); },
   ggo: giftGo,
+  mchoose(el) { L.msel = el.dataset.c; render(); },
+  mvote: () => minorVote(false),
 };
 
 app.addEventListener('click', e => {
@@ -486,6 +561,7 @@ function tick() {
   const mmss = ms => { const s2 = Math.max(0, Math.ceil(ms / 1000)); return `${Math.floor(s2 / 60)}:${String(s2 % 60).padStart(2, '0')}`; };
   for (const el of document.querySelectorAll('[data-mmss]')) { const r = +el.dataset.mmss - now; el.textContent = mmss(r); el.closest('.cd.stick')?.classList.toggle('warn', r < 30000); }
   for (const el of document.querySelectorAll('.cdbar i')) { const s1 = +el.dataset.s, e1 = +el.dataset.e; el.style.width = Math.max(0, Math.min(100, (e1 - now) / (e1 - s1) * 100)) + '%'; }
+  for (const el of document.querySelectorAll('[data-cd]')) el.textContent = Math.max(1, Math.ceil((+el.dataset.cd - now) / 1000));
   for (const el of document.querySelectorAll('[data-tm]')) el.textContent = mmss(timerRemain(S.timer));
   for (const el of document.querySelectorAll('.tarc')) { const tm = S.timer || {}; const r = tm.dur ? Math.max(0, Math.min(1, timerRemain(tm) / tm.dur)) : 0; el.style.strokeDashoffset = (289 * (1 - r)).toFixed(1); }
   for (const el of document.querySelectorAll('.rg[data-e]')) {
@@ -503,5 +579,12 @@ async function autoLock() {
   if (q.round === 4) a.bet = Math.min(L.bet, Math.max(total(), 0));
   try { if (!(await db.get(`answers/${st.qid}/${me}`))) await db.set(`answers/${st.qid}/${me}`, a); } catch {}
 }
-setInterval(() => { render(); checkPair(); giftTick(); autoLock(); }, 250);
+// 少数決も、時間になったら選んでいる方で確定（選んでいなければ無回答＝脱落）
+function minorAutoLock() {
+  const q = S.minor?.q;
+  if (S.state.phase !== 'minor' || !q?.open || S.myVote || !L.msel || L.mAuto === q.rk || L.mrk !== q.rk) return;
+  if (db.now() < q.startAt + q.limit * 1000 - 350) return;
+  L.mAuto = q.rk; minorVote(true);
+}
+setInterval(() => { render(); checkPair(); giftTick(); autoLock(); minorAutoLock(); }, 250);
 render();

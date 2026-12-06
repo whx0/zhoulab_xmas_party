@@ -12,6 +12,13 @@ export const CFG_DEFAULT = {
   spotRadius: 0.04,     // R2: 間違い探しの正解判定の半径（画像の幅に対する割合）
   giftMul: 1,           // R3: ゲーム内得点にかける倍率
   giftTurnSec: 60,      // R3: 1手の制限時間（秒）。時間切れはランダム
+  lineSec: 180,         // おでこ整列：制限時間の初期値（秒）
+  lineWin: 300,         // おでこ整列：成功したチームのメンバー全員への得点（失敗は0）
+  minorSec: 20,         // 少数決：1問の制限時間（秒）
+  minorRounds: 5,       // 少数決：ラウンド数
+  minorSurvive: 100,    // 少数決：1ラウンド生き残るごとの得点
+  minorFinal: 300,      // 少数決：最後まで生き残った人へのボーナス
+  r4WrongZero: true,    // R4：不正解なら持ち点を0にする（OFF＝賭けた分だけ減る）
   showRank: true,       // 参加者の結果画面に「現在◯位」を出す
   testMode: false,      // テストモード：参加者画面に「ログイン画面に戻る」ボタンを出す
 };
@@ -149,4 +156,47 @@ export function giftAuto(g, rnd = Math.random()) {
   const rem = remaining(g);
   const n = rem[Math.floor(rnd * rem.length)];
   return g.phase === 'set' ? giftSet(g, n) : giftPick(g, n);
+}
+
+// ---- おでこ整列 ----
+// チームごとに 1〜100 の数字を重複なしで割り振る
+export function lineDeal(members, rnd = Math.random) {
+  const pool = Array.from({ length: 100 }, (_, i) => i + 1), out = {};
+  for (const k of members) out[k] = pool.splice(Math.floor(rnd() * pool.length), 1)[0];
+  return out;
+}
+// ヒント3つ（弱い順）：奇数の人数 → 最大と最小の差 → 合計
+export function lineHints(nums) {
+  const v = toArr(nums).map(Number);
+  if (!v.length) return [];
+  const odd = v.filter(x => x % 2).length, diff = Math.max(...v) - Math.min(...v), tot = v.reduce((a, b) => a + b, 0);
+  const d10 = Math.floor(diff / 10) * 10, s10 = Math.floor(tot / 10) * 10;
+  return [
+    { ja: `奇数は ${odd} 人`, en: `${odd} odd number${odd === 1 ? '' : 's'}`, zh: `奇数有 ${odd} 个` },
+    d10 ? { ja: `一番大きい数 − 一番小さい数 は ${d10} 以上`, en: `Largest − smallest ≥ ${d10}`, zh: `最大数 − 最小数 ≥ ${d10}` }
+      : { ja: '一番大きい数 − 一番小さい数 は 10 未満', en: 'Largest − smallest < 10', zh: '最大数 − 最小数 < 10' },
+    { ja: `全員の合計は ${s10} 以上`, en: `Total of all numbers ≥ ${s10}`, zh: `所有数字之和 ≥ ${s10}` },
+  ];
+}
+
+// ---- 少数決サバイバル ----
+// alive = 判定時点の生き残り, votes = {id: {c:'A'|'B'}}
+// 人数が少ない側だけ生き残る。同数・全員同じ側なら誰も脱落しない。時間内に答えなかった人は必ず脱落。
+export function minorJudge(alive, votes) {
+  const n = { A: 0, B: 0 }, pick = {};
+  for (const k of alive) { const c = votes?.[k]?.c; if (c === 'A' || c === 'B') { n[c]++; pick[k] = c; } }
+  const win = n.A && n.B && n.A !== n.B ? (n.A < n.B ? 'A' : 'B') : null;
+  const out = alive.filter(k => !pick[k] || (win && pick[k] !== win));
+  return { a: n.A, b: n.B, win, out, pick };
+}
+// 各自の生き残ったラウンド数（players: 参加者, out: {id: 脱落したラウンド番号}, rounds: 判定済みのラウンド数）
+export function minorScore(players, out, rounds, cfg) {
+  const res = {};
+  for (const k of players) {
+    const o = out?.[k];
+    const surv = o ? o - 1 : rounds;                 // ラウンド o で脱落 → それより前の o-1 ラウンドを生き残った
+    const fin = !o && rounds > 0;
+    res[k] = { surv, fin, pts: surv * cfg.minorSurvive + (fin ? cfg.minorFinal : 0) };
+  }
+  return res;
 }

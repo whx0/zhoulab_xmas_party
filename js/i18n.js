@@ -5,6 +5,8 @@ const T = {
   // ---- 共通 ----
   stageSolo: { ja: '個人戦', en: 'Solo Round', zh: '个人赛' },
   stageNasa: { ja: 'チーム戦・NASAゲーム', en: 'Team · NASA Game', zh: '团队赛 · NASA游戏' },
+  stageLine: { ja: 'チーム戦・おでこ整列', en: 'Team · Forehead Line-up', zh: '团队赛 · 额头排序' },
+  stageMinor: { ja: '少数決サバイバル', en: 'Minority Survival', zh: '少数派生存' },
   stageSpot: { ja: 'チーム戦・間違い探し', en: 'Team · Spot the Difference', zh: '团队赛 · 找不同' },
 
   stageFinal: { ja: '一発逆転', en: 'Final Round', zh: '最终逆转' },
@@ -29,7 +31,7 @@ const T = {
   errId: { ja: 'そのIDは見つかりません', en: 'That ID was not found', zh: '找不到这个ID' },
   // ---- ホーム ----
   welcome: { ja: 'ようこそ', en: 'Welcome', zh: '欢迎' },
-  idHint: { ja: 'このIDはチーム作り・ペア作りで使います', en: 'You will use this ID to make teams and pairs', zh: '组队和配对时会用到这个ID' },
+  idHint: { ja: 'このIDはチーム作りで使います', en: 'You will use this ID to make teams', zh: '组队时会用到这个ID' },
   thanks: { ja: 'ありがとうございました', en: 'Thank you for joining!', zh: '感谢参加！' },
   // ---- 問題 ----
   subSolo: { ja: 'わかったら答えよう・早いほど高得点', en: 'Answer as soon as you know — faster = more points', zh: '知道了就作答——越快得分越高' },
@@ -91,6 +93,29 @@ const T = {
   hideSub: { ja: 'このプレゼントに爆弾を隠す', en: 'Hide the bomb here', zh: '把炸弹藏在这里' },
   openSub: { ja: 'このプレゼントを開ける', en: 'Open this gift', zh: '打开这个礼物' },
   yourPoints: { ja: '獲得ポイント', en: 'Your points', zh: '获得分数' },
+  // ---- おでこ整列 ----
+  subLine: { ja: '自分の数字は見ないで、小さい順に並ぼう', en: 'Don’t look at your own number — line up from smallest', zh: '不要看自己的数字，按从小到大排队' },
+  noTeam: { ja: 'チームがありません。幹事に伝えてください', en: 'You have no team. Please tell the host', zh: '你还没有队伍，请告诉主持人' },
+  lineReady: { ja: 'スタートを待っています', en: 'Waiting for the start', zh: '等待开始' },
+  lineCount: { ja: 'スマホをおでこに当てて！', en: 'Hold your phone to your forehead!', zh: '把手机贴在额头上！' },
+  lineNoPeek: { ja: '自分の画面は見ないでください', en: 'Don’t look at your own screen', zh: '不要看自己的屏幕' },
+  lineCheck: { ja: 'スマホを下ろして、答え合わせ！', en: 'Lower your phone and check!', zh: '放下手机，核对答案！' },
+  lineOk: { ja: '成功！', en: 'Success!', zh: '成功！' },
+  lineNg: { ja: '残念…', en: 'So close…', zh: '可惜…' },
+  // ---- 少数決 ----
+  subMinor: { ja: '少ない方を選んだ人だけが生き残る', en: 'Only the smaller side survives', zh: '只有选择人数较少一方的人才能存活' },
+  survivor: { ja: '生き残り中', en: 'Still alive', zh: '存活中' },
+  outTitle: { ja: '脱落', en: 'Out', zh: '淘汰' },
+  sitDown: { ja: '座ってください', en: 'Please sit down', zh: '请坐下' },
+  outAt: { ja: 'ラウンド {n} で脱落', en: 'Out in round {n}', zh: '第 {n} 轮淘汰' },
+  survived: { ja: '生き残りました！', en: 'You survived!', zh: '你存活了！' },
+  minorTie: { ja: '同数（または全員同じ）なので、全員セーフ', en: 'A tie (or everyone chose the same) — everyone is safe', zh: '人数相同（或全员相同），全员安全' },
+  minorWin: { ja: '{c} の方が少数！', en: '{c} is the minority!', zh: '{c} 是少数派！' },
+  counting: { ja: '集計中…', en: 'Counting…', zh: '统计中…' },
+  waitRound: { ja: '次のラウンドをお待ちください', en: 'Please wait for the next round', zh: '请等待下一轮' },
+  roundOf: { ja: 'ラウンド {n} / {m}', en: 'Round {n} / {m}', zh: '第 {n} / {m} 轮' },
+  lastSurvivor: { ja: '最後まで生き残りました！', en: 'You survived to the end!', zh: '你存活到了最后！' },
+  survRounds: { ja: '{n} ラウンド生き残り', en: 'Survived {n} rounds', zh: '存活 {n} 轮' },
   // ---- タイマー ----
   timerLabel: { ja: 'タイマー', en: 'Timer', zh: '计时器' },
   timeUpBig: { ja: '時間です', en: 'Time is up', zh: '时间到' },
@@ -100,9 +125,9 @@ const T = {
 // ステージごとのルール
 const R = {
   lobby: {
-    ja: ['ニックネームを登録すると、あなたのIDが表示されます。', 'IDはチーム作り・ペア作りで使います。', 'この画面は開いたままにしておいてください。画面は幹事の操作で自動的に切り替わります。'],
-    en: ['After entering your name, your ID appears.', 'You will use this ID to form teams and pairs.', 'Keep this page open. It changes automatically as the host moves on.'],
-    zh: ['输入昵称后会显示你的ID。', '组队和配对时会用到这个ID。', '请保持此页面打开，画面会随主持人的操作自动切换。'],
+    ja: ['ニックネームを登録すると、あなたのIDが表示されます。', 'IDはチーム作りで使います。', 'この画面は開いたままにしておいてください。画面は幹事の操作で自動的に切り替わります。'],
+    en: ['After entering your name, your ID appears.', 'You will use this ID to form teams.', 'Keep this page open. It changes automatically as the host moves on.'],
+    zh: ['输入昵称后会显示你的ID。', '组队时会用到这个ID。', '请保持此页面打开，画面会随主持人的操作自动切换。'],
   },
   practice: {
     ja: ['問題はスクリーンに表示されます。', 'A〜D から1つ選んで「決定」。決定後は変更できません。', '練習なので得点はありません。'],
@@ -140,15 +165,25 @@ const R = {
     zh: ['1〜10号礼物中有一个藏着炸弹。', '轮流进行：一方藏炸弹，另一方打开一个礼物。安全则获得该数字的分数，开到炸弹则自己的分数归零（游戏继续）。', '剩下2个时，没被选中的那个归藏炸弹的一方。每步{sec}秒，超时将随机进行。'],
   },
   final: {
-    ja: ['最後の○×問題です。持ち点のうち、賭ける点数を決めてから答えます。', '正解なら賭けた分が増え、不正解なら減ります（0未満にはなりません）。', '下位3人には秘密の妨害アイテムがあります。何が起きるかは結果発表で！'],
-    en: ['The last true/false question. Decide how many of your points to bet, then answer.', 'Correct = you gain your bet; wrong = you lose it (never below 0).', 'The bottom 3 have secret items… find out at the reveal!'],
-    zh: ['最后一道○×题。先决定要押多少分，再作答。', '答对则增加下注分数，答错则扣除（不会低于0）。', '最后3名有秘密的干扰道具……结果公布时揭晓！'],
+    ja: ['最後の○×問題です。持ち点のうち、賭ける点数を決めてから答えます。', '正解なら賭けた分が増えます。', '不正解なら持ち点が0になります。'],
+    en: ['The last true/false question. Decide how many of your points to bet, then answer.', 'Correct = you gain your bet.', 'Wrong = your score becomes 0.'],
+    zh: ['最后一道○×题。先决定要押多少分，再作答。', '答对则增加下注的分数。', '答错则分数归零。'],
+  },
+  line: {
+    ja: ['スマホに1〜100の数字が出ます。スマホをおでこに当てて、周りに見せてください。自分の数字は見てはいけません。', '数字を直接伝えるのは禁止（言う・書く・指で示す）。身振りやリアクションはすべてOK。', '制限時間内に、チームで数字の小さい順に1列に並びます。スクリーンのヒントも使えます。', '正しく並べたチームの全員に得点が入ります。'],
+    en: ['Your phone shows a number from 1–100. Hold it to your forehead so others can see. Don’t look at your own number.', 'Never tell a number directly (saying, writing, or with fingers). Gestures and reactions are all OK.', 'Within the time limit, line up as a team from smallest to largest. Use the hints on the screen.', 'Everyone on a team that lines up correctly gets points.'],
+    zh: ['手机上会显示1〜100的数字。把手机贴在额头上给别人看，不要看自己的数字。', '禁止直接告诉数字（说、写、用手指比）。手势和反应都可以。', '在限定时间内，全队按数字从小到大排成一列。可以参考大屏幕上的提示。', '排对的队伍全员得分。'],
+  },
+  minor: {
+    ja: ['全員立って始めます。スマホの A・B から1つ選んで「決定」。', '選んだ人数が少なかった側だけが生き残ります。多かった側と、時間内に答えなかった人は脱落して座ります。', '同数、または全員が同じ側を選んだときは、誰も脱落せずに次のラウンドへ。', '全{n}ラウンド。生き残ったラウンドごとに得点、最後まで生き残るとボーナス。'],
+    en: ['Everyone starts standing. Choose A or B on your phone and press Submit.', 'Only the side chosen by fewer people survives. The bigger side, and anyone who doesn’t answer in time, is out and sits down.', 'If it’s a tie or everyone picks the same side, nobody is out and we move to the next round.', '{n} rounds in total. Points for each round you survive, plus a bonus for surviving to the end.'],
+    zh: ['全员站着开始。在手机上选择A或B并点击“确定”。', '只有选择人数较少的一方存活。人数多的一方和没有按时作答的人淘汰并坐下。', '人数相同或全员选同一方时，无人淘汰，进入下一轮。', '共{n}轮。每存活一轮得分，存活到最后有奖励。'],
   },
 };
 
-export const RULE_KEYS = [['lobby', '受付・待機'], ['practice', '練習問題'], ['solo', '個人戦'], ['team', 'チーム作り'], ['nasa', 'チーム戦・NASAゲーム'], ['spot', 'チーム戦・間違い探し'], ['pair', 'ペア作り'], ['gift', 'プレゼントゲーム（R3）'], ['final', '一発逆転']];
+export const RULE_KEYS = [['lobby', '受付・待機'], ['practice', '練習問題'], ['solo', '個人戦'], ['team', 'チーム作り'], ['nasa', 'チーム戦・NASAゲーム'], ['line', 'チーム戦・おでこ整列'], ['minor', '少数決サバイバル'], ['final', '一発逆転']];
 // 見出しの初期値（管理画面で変更できる）
-export const TITLE_DEFAULT = { practice: 'Question No.{no}', solo: 'Question No.{no}', team: 'Make a Team', pair: 'Find a Partner', nasa: 'Survival Kit', spot: 'Find the Difference', gift: 'Present Game', final: 'All or Nothing' };
+export const TITLE_DEFAULT = { practice: 'Question No.{no}', solo: 'Question No.{no}', team: 'Make a Team', pair: 'Find a Partner', nasa: 'Survival Kit', spot: 'Find the Difference', gift: 'Present Game', line: 'Forehead Lineup', minor: 'Minority Wins', final: 'All or Nothing' };
 export const RULES_DEFAULT = R;
 const fill = (s, v) => s.replace(/\{(\w+)\}/g, (_, k) => v?.[k] ?? '');
 export const t = (lang, key, v) => fill(T[key]?.[lang] ?? T[key]?.ja ?? key, v);

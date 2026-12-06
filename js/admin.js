@@ -1,8 +1,8 @@
 // 管理者画面（当日の進行順に、上から押していけばいい作り）
 import { db, TS, MOCK, auth } from './db.js';
 import { ADMIN_EMAILS } from './config.js';
-import { CFG_DEFAULT, ITEMS, toArr, sum, ranking, gradeNormal, gradeR4, rankPoints, toolScore, spotCount,
-  other, remaining, giftNew, giftAuto } from './logic.js';
+import { CFG_DEFAULT, toArr, sum, ranking, gradeNormal, gradeR4, rankPoints, toolScore, spotCount,
+  other, remaining, giftNew, giftAuto, lineDeal, lineHints, minorJudge, minorScore } from './logic.js';
 import { RULE_KEYS, RULES_DEFAULT, TITLE_DEFAULT } from './i18n.js';
 import { esc, teamColor, CHOICE_COLORS, compressImage, patch, fmtSec, fmtN, sid, ukey, tkey } from './ui.js';
 
@@ -23,11 +23,18 @@ if (!MOCK) {
 }
 
 const S = { cfg: CFG_DEFAULT };
-const L = { page: localStorage.getItem('xmas_admin_page') || 'lobby', spotTeam: '', editQ: null, giftN: null };
-const KEYS = ['rules', 'timer', 'state', 'users', 'teams', 'pairs', 'points', 'ctime', 'config', 'presence', 'questions', 'r4items', 'tools', 'secret', 'spot', 'gift', 'results'];
+const PROJ = new URLSearchParams(location.search).get('proj');   // 投影用ウィンドウ（?proj=line / ?proj=minor）
+const L = { page: localStorage.getItem('xmas_admin_page') || 'lobby', spotTeam: '', editQ: null, giftN: null, proj: PROJ };
+const KEYS = ['rules', 'timer', 'state', 'users', 'teams', 'pairs', 'points', 'ctime', 'config', 'presence', 'questions', 'r4items', 'tools', 'secret', 'spot', 'gift', 'results', 'line', 'minor'];
 for (const k of KEYS) db.on(k, v => { S[k] = v || {}; if (k === 'config') S.cfg = { ...CFG_DEFAULT, ...(v || {}) }; render(); });
 db.on('assets/tools', v => { S.toolAssets = toArr(v); render(); });
 db.on('assets/spot', v => { S.spotAsset = v; render(); });
+let voteSub = null;          // 少数決：いまのラウンドの投票（管理者だけが見られる）
+function watchVotes(rk) {
+  if (voteSub?.rk === rk) return;
+  voteSub?.off(); S.votes = {};
+  voteSub = rk ? { rk, off: db.on('mvotes/' + rk, v => { S.votes = v || {}; render(); }) } : null;
+}
 let ansSub = null;
 function watchAnswers(qid) {
   if (ansSub?.qid === qid) return;
@@ -51,26 +58,29 @@ const step = (n, title, desc, actions, st = '') => `<div class="step ${st}"><div
   <div><div class="st">${title}</div>${desc ? `<div class="sd">${desc}</div>` : ''}</div><div class="sa">${actions}</div></div>`;
 const box = (title, inner, extra = '') => `<div class="box"><h4>${title}${extra}</h4>${inner}</div>`;
 const kpi = (k, v) => `<div class="kpi"><div class="k">${k}</div><div class="v">${v}</div></div>`;
-const PHASE_JA = { timer: 'タイマー', lobby: '待機（ID表示）', team: 'チーム作り', pair: 'ペア作り', quiz: '問題', tools: '道具選び', spot: '間違い探し', gift: 'プレゼントゲーム', end: '終了' };
+const PHASE_JA = { timer: 'タイマー', lobby: '待機（ID表示）', team: 'チーム作り', pair: 'ペア作り', quiz: '問題', tools: '道具選び', spot: '間違い探し', gift: 'プレゼントゲーム', line: 'おでこ整列', minor: '少数決サバイバル', end: '終了' };
 // ゲームの記録（参加者以外）
-const PLAY_DATA = { points: null, ctime: null, answers: null, results: null, questions: null, tools: null, spot: null, gift: null, teams: null, pairs: null, r4items: null, timer: null };
+const PLAY_DATA = { line: null, minor: null, mvotes: null, points: null, ctime: null, answers: null, results: null, questions: null, tools: null, spot: null, gift: null, teams: null, pairs: null, r4items: null, timer: null };
 const playerURL = () => location.href.replace(/admin\.html.*$/, '');
 
 const PAGES = [
   ['grp', '準備', 'prep'], ['q', '問題リスト'], ['mat', 'チーム戦の素材'], ['rules', '見出し・ルール'], ['cfg', '配点・設定'],
-  ['grp', '本番（左から順に）', 'live'], ['lobby', '受付'], ['r1', '練習・個人戦'], ['team', 'チーム作り'], ['tools', 'チーム戦・NASAゲーム'], ['spot', 'チーム戦・間違い探し'],
-  ['pair', 'ペア作り'], ['gift', 'R3 プレゼントゲーム'], ['r4', 'R4 一発逆転'], ['final', '結果発表'],
-  ['grp', 'ツール', 'tool'], ['timer', 'タイマー'], ['people', '参加者・チーム・ペア'], ['score', '得点の修正'],
+  ['grp', '本番（左から順に）', 'live'], ['lobby', '受付'], ['r1', '練習・個人戦'], ['team', 'チーム作り'], ['tools', 'チーム戦・NASAゲーム'], ['line', 'チーム戦・おでこ整列'],
+  ['minor', '少数決サバイバル'], ['r4', '一発逆転'], ['final', '結果発表'],
+  ['grp', 'ツール', 'tool'], ['timer', 'タイマー'], ['people', '参加者・チーム'], ['score', '得点の修正'],
+  // 間違い探し・ペア作り・プレゼントゲームはページから外した（コードは下に残してある）
 ];
 function livePage() {
   const st = S.state || {}, q = S.questions?.[st.qid];
-  return { timer: 'timer', lobby: 'lobby', team: 'team', pair: 'pair', tools: 'tools', spot: 'spot', gift: 'gift', end: 'final', quiz: q?.round === 4 ? 'r4' : 'r1' }[st.phase];
+  return { timer: 'timer', lobby: 'lobby', team: 'team', pair: 'pair', tools: 'tools', spot: 'spot', gift: 'gift', line: 'line', minor: 'minor', end: 'final', quiz: q?.round === 4 ? 'r4' : 'r1' }[st.phase];
 }
 
 // ---------- 描画 ----------
 function render() {
   const st = S.state || {};
   watchAnswers(st.qid);
+  watchVotes(S.minor?.q?.rk);
+  if (L.proj) { patch(app, projView()); tick(); return; }
   const live = livePage();
   let groups = [], cur = null, pgGrp = 'live', pgLabel = '', pgNo = 0;
   for (const [k, l, gk] of PAGES) { if (k === 'grp') { cur = { l, gk, items: [] }; groups.push(cur); } else cur.items.push([k, l]); }
@@ -79,12 +89,12 @@ function render() {
     return `<button class="nav ${L.page === k ? 'on' : ''}" data-act="go" data-p="${k}"><span class="n">${i + 1}</span>${l}${live === k ? '<span class="live">LIVE</span>' : ''}</button>`;
   }).join('')}</div>`).join('');
   const q = S.questions?.[st.qid];
-  const nowTxt = PHASE_JA[st.phase] ? PHASE_JA[st.phase] + (st.phase === 'quiz' && q ? `（${RN[q.round]} No.${q.no}）` : st.phase === 'gift' && st.giftGame ? `（ゲーム${st.giftGame}）` : '') : 'まだ何も表示していません';
+  const nowTxt = PHASE_JA[st.phase] ? PHASE_JA[st.phase] + (st.phase === 'quiz' && q ? `（${RN[q.round]} No.${q.no}）` : st.phase === 'gift' && st.giftGame ? `（ゲーム${st.giftGame}）` : st.phase === 'minor' && S.minor?.q ? `（ラウンド${S.minor.q.r}）` : '') : 'まだ何も表示していません';
   const statusBar = `<div class="status"><span class="now"><i class="dot ${st.phase ? 'on' : ''}"></i>いま参加者の画面：<b>${nowTxt}</b></span>
     <span class="pill">接続中 <b>${Object.keys(S.presence || {}).length}</b> / 登録 <b>${uids().length}</b></span>
     ${MOCK ? '<span class="pill test">ローカルお試しモード</span>' : ''}${S.cfg.testMode ? '<span class="pill test">テストモード ON</span>' : ''}
     ${MOCK ? '' : `<span class="hint" style="margin-left:auto">${esc(auth.user()?.email || '')} ${b('logout', 'ログアウト')}</span>`}</div>`;
-  const PG = { rules: pgRules, timer: pgTimer, q: pgQ, mat: pgMat, cfg: pgCfg, lobby: pgLobby, r1: pgR1, team: pgTeam, tools: pgTools, spot: pgSpot, pair: pgPair, gift: pgGift, r4: pgR4, final: pgFinal, people: pgPeople, score: pgScore };
+  const PG = { line: pgLine, minor: pgMinor, rules: pgRules, timer: pgTimer, q: pgQ, mat: pgMat, cfg: pgCfg, lobby: pgLobby, r1: pgR1, team: pgTeam, tools: pgTools, spot: pgSpot, pair: pgPair, gift: pgGift, r4: pgR4, final: pgFinal, people: pgPeople, score: pgScore };
   const flow = PAGES.filter(p => p[0] !== 'grp'), liveKeys = groups.find(g => g.gk === 'live').items.map(x => x[0]);
   const idx = liveKeys.indexOf(L.page), next = idx >= 0 && idx < liveKeys.length - 1 ? flow.find(p => p[0] === liveKeys[idx + 1]) : null;
   const crumb = `<div class="crumb"><span class="gp">${esc(pgLabel.replace(/（.*）/, ''))}</span><span class="cn">${pgNo}</span></div>`;
@@ -103,7 +113,7 @@ function pgQ() {
   return head('問題リスト', '当日出す問題を、出す順番に登録します。正解を入れておくと、採点ボタンで自動採点されます。<br>問題文・画像はPowerPointで見せます。スマホには A〜D（○×）のボタンだけが出ます。「タイトル」は管理用（採点画面で、どの問題か分かるように）です。')
     + box(e ? `問題を編集（No.${e.no}）` : '問題を追加', `<div class="rowf">
         <label>タイトル <input id="f_title" value="${esc(e?.title || '')}" placeholder="例：サンタクロースの出身地" style="width:16em" data-keep></label>
-        <label>ラウンド <select id="f_round" data-keep>${[[1, '個人戦'], [0, '練習（得点なし）'], [4, 'R4 一発逆転']].map(([v, t]) => `<option value="${v}" ${e?.round === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
+        <label>ラウンド <select id="f_round" data-keep>${[[1, '個人戦'], [0, '練習（得点なし）'], [4, '一発逆転（○×）']].map(([v, t]) => `<option value="${v}" ${e?.round === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
         <label>形式 <select id="f_type" data-keep><option value="abcd" ${e?.type === 'abcd' ? 'selected' : ''}>A〜D の4択</option><option value="ox" ${e?.type === 'ox' ? 'selected' : ''}>○×</option></select></label>
         <label>正解 <select id="f_cor" data-keep>${['A', 'B', 'C', 'D', 'O', 'X'].map(c => `<option value="${c}" ${e?.correct === c ? 'selected' : ''}>${lab(c)}</option>`).join('')}</select></label>
         <label>制限時間 <input id="f_limit" class="s" type="number" value="${e ? e.limit : S.cfg.limitSec}" data-keep> 秒</label></div>
@@ -112,7 +122,18 @@ function pgQ() {
     + box(`登録済み（${list.length}問）`, list.length ? `<div class="scroll"><table class="tbl"><tr><th>No.</th><th>タイトル</th><th>ラウンド</th><th>形式</th><th>正解</th><th>制限時間</th><th>状態</th><th></th></tr>
       ${list.map(([k, x]) => `<tr><td>${x.no}</td><td><b>${esc(x.title || '')}</b></td><td>${RN[x.round]}</td><td>${x.type === 'ox' ? '○×' : 'A〜D'}</td><td><b>${lab(x.correct)}</b></td><td>${x.limit ? x.limit + '秒' : '手動'}</td>
         <td>${S.questions?.[k] ? (S.questions[k].graded ? '採点済' : '出題済') : '<span class="muted">未出題</span>'}</td>
-        <td>${b('qedit', '編集', `data-q="${k}"`)} ${b('qdel', '削除', `data-q="${k}"`, 'warn')}</td></tr>`).join('')}</table></div>` : '<p class="muted">まだありません</p>');
+        <td>${b('qedit', '編集', `data-q="${k}"`)} ${b('qdel', '削除', `data-q="${k}"`, 'warn')}</td></tr>`).join('')}</table></div>` : '<p class="muted">まだありません</p>')
+    + minorQBox();
+}
+// 少数決サバイバルの問題（A・B の2択。絵文字か短い言葉）
+const mlist = () => Object.entries(S.secret?.mlist || {}).sort((a, b) => a[1].no - b[1].no);
+function minorQBox() {
+  const list = mlist();
+  return box(`少数決サバイバルの問題（${list.length}問・ラウンド数 ${S.cfg.minorRounds}）`, `<p class="hint">A・B の2択です。スマホのボタンと投影画面にそのまま出ます（絵文字がおすすめ。短い言葉も可）。ラウンド数より多めに用意しておくと安心です。</p>
+    <div class="rowf"><label>A <input id="m_a" placeholder="例：🐱" style="width:12em" data-keep></label><label>B <input id="m_b" placeholder="例：🐶" style="width:12em" data-keep></label>${b('msave', '＋ 追加する', '', 'main')}</div>
+    ${list.length ? `<div class="scroll"><table class="tbl" style="margin-top:10px"><tr><th>No.</th><th>A</th><th>B</th><th>状態</th><th></th></tr>
+      ${list.map(([k, x]) => `<tr><td>${x.no}</td><td style="font-size:20px">${esc(x.a)}</td><td style="font-size:20px">${esc(x.b)}</td><td>${S.minor?.used?.[k] ? `ラウンド${S.minor.used[k]}で出題済` : '<span class="muted">未出題</span>'}</td>
+        <td>${b('mdel', '削除', `data-m="${k}"`, 'warn')}</td></tr>`).join('')}</table></div>` : '<p class="muted">まだありません</p>'}`);
 }
 
 // ===== 準備：R2の素材 =====
@@ -141,7 +162,7 @@ function pgRules() {
   const cur = S.rules || {};
   const text = (k, l) => cur[k]?.[l] != null ? cur[k][l] : (RULES_DEFAULT[k]?.[l] || []).join('\n');
   return head('見出し・ルール', '参加者のスマホの各ステージに表示される「見出し（大きい英字）」「説明（その下の1行）」「ルール」です。空欄なら初期値が表示されます。ルールは1行が1項目です。<br>'
-    + '<code>{n}</code> などは設定値に自動で置き換わります：チーム作り・NASAゲーム＝<code>{n}</code>（定員／選ぶ数）、個人戦＝<code>{max}</code> <code>{min}</code>（点数）、間違い探し＝<code>{cap}</code>（〇の上限）、プレゼントツリー＝<code>{sec}</code>（1手の秒数）。')
+    + '<code>{n}</code> などは設定値に自動で置き換わります：チーム作り・NASAゲーム＝<code>{n}</code>（定員／選ぶ数）、個人戦＝<code>{max}</code> <code>{min}</code>（点数）、少数決＝<code>{n}</code>（ラウンド数）。')
     + RULE_KEYS.map(([k, label]) => box(`${label}${cur[k] ? ' <span class="tb" style="background:var(--gold)">編集済み</span>' : ''}`,
       (k === 'lobby' ? '' : `<div class="rowf" style="margin-bottom:8px"><label>見出し <input id="rt_${k}" value="${esc(cur[k]?.title || '')}" placeholder="${esc(TITLE_DEFAULT[k] || '')}" style="width:16em" data-keep></label>
         <span class="hint">英語がおすすめ（最後の単語が斜体になります）${k === 'solo' || k === 'practice' ? '。{no} は問題番号' : ''}</span></div>
@@ -157,16 +178,20 @@ const CFG_LABEL = {
   teamSize: ['チーム', 'チームの定員'], teamRankPts: ['チーム戦', 'チーム順位ごとの得点（1位から、カンマ区切り）'], pickCount: ['NASA', '選ぶ道具の数'],
   spotExtra: ['間違い探し', '間違い探し：〇の上限＝正解数＋この数'], spotRadius: ['間違い探し', '間違い探し：正解判定の半径（画像の幅に対する割合）'],
   giftMul: ['R3', 'ゲーム内得点にかける倍率'], giftTurnSec: ['R3', '1手の制限時間（秒）'],
+  lineSec: ['おでこ整列', '制限時間の初期値（秒）'], lineWin: ['おでこ整列', '成功したチームのメンバー全員への得点（失敗は0点）'],
+  minorSec: ['少数決', '1問の制限時間（秒）'], minorRounds: ['少数決', 'ラウンド数'], minorSurvive: ['少数決', '1ラウンド生き残るごとの得点'], minorFinal: ['少数決', '最後まで生き残った人へのボーナス'],
+  r4WrongZero: ['一発逆転', '不正解なら持ち点を0にする（OFF＝賭けた分だけ減る）'],
   showRank: ['表示', '参加者の結果画面に「現在◯位」を出す'], testMode: ['テスト', 'テストモード（参加者画面に「ログイン画面に戻る」ボタンを出す）'],
 };
 function pgCfg() {
-  const rows = Object.keys(CFG_DEFAULT).map(k => {
+  const HIDE = ['spotExtra', 'spotRadius', 'giftMul', 'giftTurnSec'];   // ページから外したゲームの設定
+  const rows = Object.keys(CFG_DEFAULT).filter(k => !HIDE.includes(k)).map(k => {
     const [g, t] = CFG_LABEL[k] || ['', k], v = S.cfg[k];
     const input = typeof CFG_DEFAULT[k] === 'boolean' ? `<label class="chk"><input type="checkbox" id="cfg_${k}" ${v ? 'checked' : ''}> ON</label>`
       : `<input id="cfg_${k}" value="${esc(Array.isArray(v) ? v.join(', ') : v)}" style="width:14em" data-keep>`;
     return `<tr><td class="muted">${g}</td><td>${t}</td><td>${input}</td></tr>`;
   }).join('');
-  return head('配点・設定', '得点はすべて0からの加点です（R4で外したときだけ減ります。0未満にはなりません）。')
+  return head('配点・設定', '得点はすべて0からの加点です（一発逆転で外したときだけ減ります。0未満にはなりません）。')
     + box('配点・設定', `<table class="tbl cfgt">${rows}</table><div class="rowf" style="margin-top:12px">${b('cfgsave', '💾 保存', '', 'main big')} ${b('cfgdefault', '初期値に戻す', '', 'warn')}</div>`)
     + box('データを消す', `<div class="wipes">
         <div class="wipe"><b>① ゲームの記録だけ消す</b><span class="hint">得点・回答・チーム・ペア・ゲーム。参加者はそのまま（同じIDで続けられる）</span>${b('wipeplay', '消す', '', 'warn')}</div>
@@ -228,9 +253,13 @@ function pgR1() {
     + questionPanel([0, 1]) + questionList([0, 1]);
 }
 function pgR4() {
-  const it = S.r4items || {};
+  return head('一発逆転', `難しめの○×問題を出します。賭け金は各自スマホで入力します。正解なら賭けた分を足し、不正解なら${S.cfg.r4WrongZero ? '<b>持ち点が0</b>になります' : '賭けた分を引きます'}（「配点・設定」で変更）。答えなかった人は変化なし。`)
+    + questionPanel([4]) + questionList([4]);
+}
+function pgR4Items_unused() {   // 妨害アイテム（使わなくなった）
+  const it = S.r4items || {}, ITEMS = {};
   const rk = ranking(users(), points(), S.ctime), low = rk.slice(-3).reverse();
-  return head('R4 一発逆転', '下位3人に妨害アイテムを渡してから、○×の問題を出します。賭け金は各自スマホで入力します。')
+  return head('R4 一発逆転', '')
     + box('① 妨害アイテムを設定（下位3人が誰に使うかを聞いて、ここに入力）', `<p class="hint">いまの下位3人（ビリから）：${low.map(r => `${who(r.id)}（${fmtN(r.total)}点）`).join('　') || '—'}<br>
       選ぶ順番：ビリ → 下から2番目 → 下から3番目。指名された人には知らされません。</p>
       <div class="scroll"><table class="tbl"><tr><th>アイテム</th><th>効果</th><th>使う人の ID</th><th>相手の ID</th></tr>
@@ -350,6 +379,89 @@ function giftCard(pid, g, n) {
     ${!g.over ? `<div class="rowf" style="margin-top:8px">${b('giftskip', 'ランダムで1手進める', `data-n="${n}" data-p="${pid}"`)}</div>` : ''}</div>`;
 }
 
+// ===== 本番：おでこ整列 =====
+const teamIds = () => Object.keys(S.teams || {}).sort((a, b) => +sid(a) - +sid(b));
+const teamNums = tid => Object.keys(S.teams?.[tid]?.members || {}).map(k => ({ k, n: S.line?.nums?.[k] })).filter(x => x.n != null).sort((a, b) => a.n - b.n);
+const projBtns = kind => `${b('projwin', '🖥 投影画面を別ウィンドウで開く', `data-k="${kind}"`, 'main')} ${b('projhere', 'この画面で投影表示', `data-k="${kind}"`)}`;
+function pgLine() {
+  const st = S.state || {}, ln = S.line || {}, judge = ln.judge || {}, now = db.now();
+  const started = st.phase === 'line' && !!st.lineStartAt, open = started && st.lineOpen && now < (st.lineEndAt || 0);
+  const graded = !!S.results?.r2line, hint = st.lineHint || 0, ids = teamIds();
+  const judged = ids.filter(t => judge[t] != null).length;
+  return head('チーム戦・おでこ整列', 'スマホに1〜100の数字が出ます（チーム内で重複なし）。おでこに当てて、自分の数字は見ずに小さい順に並びます。<br>ヒントは投影画面に、チームごとに1つずつ出せます。答え合わせはスマホを下ろすだけ。成功したチームの全員に得点が入ります。')
+    + `<div class="steps">
+      ${step(1, '参加者の画面を「おでこ整列」にする（ルールを表示）', '', phaseBtn('line'), st.phase === 'line' ? 'done' : 'now')}
+      ${step(2, '数字を配ってスタート', `時間 <input id="linemin" class="s" type="number" step="0.5" value="${L.lineMin ?? S.cfg.lineSec / 60}" data-keep> 分　スマホに「おでこに当てて！」と5秒数えてから数字が出ます。${open ? `<br>🟢 進行中 残り ${timer(st.lineEndAt)} 秒` : ''}`,
+        open ? b('lineend', '⏹ 完了（ここで締める）', '', 'warn') : b('linestart', started ? '▶ 数字を配り直してスタート' : '▶ 数字を配ってスタート', '', 'main big'), open ? 'now' : started ? 'done' : '')}
+      ${step(3, 'ヒントを1つずつ公開（投影画面に出ます）', `いま ${hint} / 3 個公開中　${projBtns('line')}`, [1, 2, 3].map(n => b('linehint', `ヒント${n}`, `data-n="${n}"`, hint >= n ? 'on' : n === hint + 1 ? 'main' : '')).join(' ') + (hint ? ' ' + b('linehint', '隠す', 'data-n="0"') : ''), started && hint < 3 ? 'now' : hint ? 'done' : '')}
+      ${step(4, 'スマホを下ろして答え合わせ → チームごとに成功／失敗を判定', `判定済み ${judged} / ${ids.length} チーム（下の表のボタン）`, '', started && !open && judged < ids.length ? 'now' : judged && judged === ids.length ? 'done' : '')}
+      ${step(5, '採点して、スマホに結果を表示', `成功チームの全員に +${fmtN(S.cfg.lineWin)} 点、失敗は 0 点。`, graded ? `<span class="ok">✓ 採点済み</span> ${b('gradeline', 'やり直す')}` : b('gradeline', '✅ 採点する', '', 'main big'), graded ? 'done' : judged && judged === ids.length ? 'now' : '')}</div>`
+    + box('チームごとの数字・ヒント・判定', ids.length ? `<div class="scroll"><table class="tbl"><tr><th>チーム</th><th>正しい並び（小さい順）</th><th>ヒント</th><th>判定</th></tr>
+      ${ids.map(tid => { const nums = teamNums(tid), hs = lineHints(nums.map(x => x.n)), j = judge[tid];
+        return `<tr><td>${tb(tid)}</td><td>${nums.length ? nums.map(x => `<b style="font-size:18px">${x.n}</b> <span class="hint">${esc(name(x.k))}</span>`).join('　→　') : '<span class="muted">未配布</span>'}</td>
+          <td class="hint">${hs.map((h, i) => `<div style="${i < hint ? '' : 'opacity:.45'}">${i + 1}. ${esc(h.ja)}</div>`).join('')}</td>
+          <td style="white-space:nowrap">${b('linejudge', '○ 成功', `data-t="${tid}" data-v="1"`, j === true ? 'main' : '')} ${b('linejudge', '× 失敗', `data-t="${tid}" data-v="0"`, j === false ? 'warn' : '')}</td></tr>`; }).join('')}</table></div>` : '<p class="muted">チームがありません</p>');
+}
+
+// ===== 本番：少数決サバイバル =====
+const minorPlayers = () => Object.keys(S.minor?.players || {}).sort();
+const minorAlive = () => minorPlayers().filter(k => !S.minor?.out?.[k]);
+function pgMinor() {
+  const m = S.minor || {}, q = m.q, now = db.now(), N = S.cfg.minorRounds, list = mlist();
+  const ready = !!m.players, open = q?.open && now < q.startAt + q.limit * 1000, round = m.round || 0;
+  const res = q && m.res?.[q.rk], alive = minorAlive(), graded = !!S.results?.r3minor;
+  const voted = Object.keys(S.votes || {}).length;
+  const unused = list.filter(([k]) => !m.used?.[k]);
+  const cur = q ? box(`ラウンド ${q.r} / ${N}：<span style="font-size:22px">A ${esc(q.a)}　vs　B ${esc(q.b)}</span>`,
+      (open ? `<p>🟢 回答受付中　残り ${timer(q.startAt + q.limit * 1000)} 秒　回答 ${voted} / ${alive.length} 人　${b('minorclose', '今すぐ締め切る', '', 'warn')}</p>`
+        : !q.judged ? '<p>集計中…</p>'
+        : `<p><b>${res?.win ? `${res.win} の方が少数 → ${res.win} を選んだ人が生き残り` : '同数（または全員同じ）→ 全員セーフ（答えなかった人だけ脱落）'}</b>　A ${res?.a ?? 0}人 ／ B ${res?.b ?? 0}人</p>
+           <p class="hint">このラウンドで脱落：${minorPlayers().filter(k => m.out?.[k] === q.r).map(who).join('　') || 'なし'}</p>`)) : '';
+  return head('少数決サバイバル', `全員立って始めます。A・B のうち、選んだ人数が少なかった側だけが生き残ります（同数・全員同じなら全員セーフで次へ）。時間内に答えなかった人は脱落。全 ${N} ラウンド。<br>問題は「問題リスト」の下で登録します。`)
+    + `<div class="steps">
+      ${step(1, '参加者の画面を「少数決」にして、全員を生き残りにする', ready ? `参加者 ${minorPlayers().length} 人で開始済み（いま生き残り ${alive.length} 人）` : 'いま登録している全員が参加者になります。', b('minorinit', ready ? 'はじめからやり直す' : '▶ 準備する', '', ready ? 'warn' : 'main'), ready ? 'done' : 'now')}
+      ${step(2, `問題を出す（いま ラウンド ${round} / ${N}）`, `制限時間 <input id="minorsec" class="s" type="number" value="${L.minorSec ?? S.cfg.minorSec}" data-keep> 秒　締切で自動的に判定します。　${projBtns('minor')}`,
+        open || !ready ? '' : b('minorrand', '🎲 ランダムで出題', '', 'main') , ready && !open && round < N ? 'now' : round >= N ? 'done' : '')}
+      ${step(3, '終了して採点', `1ラウンド生き残るごとに +${fmtN(S.cfg.minorSurvive)}、最後まで生き残った人に +${fmtN(S.cfg.minorFinal)}。`, graded ? `<span class="ok">✓ 採点済み</span> ${b('minorgrade', 'やり直す')}` : b('minorgrade', '✅ 終了して採点する', '', round >= N ? 'main big' : ''), graded ? 'done' : round >= N && !open ? 'now' : '')}</div>`
+    + (round >= N && !graded ? box('🏁 予定のラウンドが終わりました', '<p>「終了して採点する」を押してください。</p>') : '')
+    + (ready && alive.length <= 2 && !graded ? box('⚠ 生き残りが2人以下です', '<p>2人だと同数か同じ側になりやすく、決着がつきにくいです。ここで終了してもかまいません。</p>') : '')
+    + cur
+    + box(`問題（${list.length}問、未出題 ${unused.length}問）`, list.length ? `<div class="scroll"><table class="tbl"><tr><th>No.</th><th>A</th><th>B</th><th>状態</th><th></th></tr>
+      ${list.map(([k, x]) => `<tr class="${q?.qid === k ? 'sel' : ''}"><td>${x.no}</td><td style="font-size:20px">${esc(x.a)}</td><td style="font-size:20px">${esc(x.b)}</td>
+        <td>${m.used?.[k] ? `ラウンド${m.used[k]}` : '<span class="muted">未出題</span>'}</td><td>${ready && !open ? b('minorask', m.used?.[k] ? 'もう一度出題' : '▶ この問題を出す', `data-m="${k}"`, m.used?.[k] ? '' : 'main') : ''}</td></tr>`).join('')}</table></div>`
+      : `<p class="muted">まだありません ${b('go', '問題リストへ', 'data-p="q"')}</p>`)
+    + box('投影画面の表示', `<label class="chk"><input type="checkbox" id="mnames" ${m.showNames ? 'checked' : ''}> 締切後に「誰がどちらを選んだか」も出す</label>`)
+    + (ready ? box(`参加者（生き残り ${alive.length} / ${minorPlayers().length}）`, `<div class="rowf">${minorPlayers().map(k => m.out?.[k]
+        ? `<span class="pill" style="opacity:.6">${who(k)} R${m.out[k]}脱落 ${b('minorrevive', '復活', `data-u="${k}"`)}</span>` : `<span class="pill" style="border:1px solid var(--gold)">${who(k)} 🟢</span>`).join('')}</div>
+        <p class="hint">接続トラブルなどで脱落してしまった人は「復活」で戻せます。</p>`) : '');
+}
+
+// ===== 投影画面（プロジェクター用） =====
+function projView() {
+  const kind = L.proj, close = PROJ ? '' : `<button class="pclose" data-act="projclose">✕ 閉じる</button>`;
+  return `<div class="proj">${close}${kind === 'line' ? projLine() : projMinor()}</div>`;
+}
+const mmss = ms => { const s2 = Math.max(0, Math.ceil(ms / 1000)); return `${Math.floor(s2 / 60)}:${String(s2 % 60).padStart(2, '0')}`; };
+function projLine() {
+  const st = S.state || {}, now = db.now(), hint = st.lineHint || 0, ids = teamIds();
+  const started = !!st.lineStartAt, open = started && st.lineOpen && now < (st.lineEndAt || 0);
+  const clock = !started ? '' : now < st.lineStartAt ? `<div class="pclock">READY</div>` : open ? `<div class="pclock" data-pclock="${st.lineEndAt}"></div>` : `<div class="pclock up">TIME UP</div>`;
+  return `<div class="ph"><div class="pe">TEAM GAME</div><div class="pt">Forehead <em>Lineup</em></div><div class="ps">おでこ整列 · 小さい順に並ぼう</div></div>${clock}
+    <div class="pteams">${ids.map(tid => { const hs = lineHints(teamNums(tid).map(x => x.n));
+      return `<div class="pteam"><div class="pn">TEAM <b>${esc(sid(tid))}</b></div>${hint && hs.length ? hs.slice(0, hint).map((h, i) => `<div class="phint"><span>${i + 1}</span><div>${esc(h.ja)}<small>${esc(h.en)}</small></div></div>`).join('') : '<div class="pnone">HINT —</div>'}</div>`; }).join('')}</div>`;
+}
+function projMinor() {
+  const m = S.minor || {}, q = m.q, now = db.now(), N = S.cfg.minorRounds, alive = minorAlive();
+  const head0 = `<div class="ph"><div class="pe">${q ? `ROUND ${q.r} / ${N}` : 'SURVIVAL'}</div><div class="pt">Minority <em>Wins</em></div><div class="ps">少数決サバイバル · 少ない方だけが生き残る</div></div>`;
+  if (!q) return head0 + `<div class="palive">生き残り <b>${alive.length}</b> 人</div>`;
+  const open = q.open && now < q.startAt + q.limit * 1000, res = m.res?.[q.rk], show = q.judged && res;
+  const opt = c => { const n = res?.[c.toLowerCase()] ?? 0, win = show && res.win === c, lose = show && res.win && res.win !== c;
+    const names = show && m.showNames ? Object.entries(res.pick || {}).filter(([, v]) => v === c).map(([k]) => `<span>${esc(sid(k))} ${esc(name(k))}</span>`).join('') : '';
+    return `<div class="popt ${win ? 'win' : ''} ${lose ? 'lose' : ''}"><div class="pl">${c}</div><div class="ptx">${esc(c === 'A' ? q.a : q.b)}</div>${show ? `<div class="pcnt">${n}<small>人</small></div>` : ''}${names ? `<div class="pnames">${names}</div>` : ''}</div>`; };
+  return head0 + (open ? `<div class="pclock" data-pclock="${q.startAt + q.limit * 1000}"></div>` : !q.judged ? `<div class="pclock up">集計中…</div>` : `<div class="pverdict">${res.win ? `${res.win} の方が少数！` : '同数 → 全員セーフ'}</div>`)
+    + `<div class="popts">${opt('A')}<div class="pvs">vs</div>${opt('B')}</div>` + (q.judged ? `<div class="palive">生き残り <b>${alive.length}</b> 人</div>` : '');
+}
+
 // ===== 本番：結果発表 =====
 function pgFinal() {
   const rk = ranking(users(), points(), S.ctime), n = rk.length;
@@ -362,10 +474,10 @@ const rankTable = (rk, n) => `<div class="scroll"><table class="tbl"><tr><th>順
     <td class="r" style="font-size:22px">${fmtN(r.total)}</td><td class="hint">${breakdown(r.id)}</td></tr>`).join('')}</table></div>`;
 function breakdown(k) {
   const p = points()[k] || {}, ql = S.secret?.qlist || {};
-  const g = { 個人戦: 0, チーム戦: 0, R3: 0, R4: 0, 手動: 0 };
+  const g = { 個人戦: 0, チーム戦: 0, 少数決: 0, 一発逆転: 0, 手動: 0 };
   for (const [src, v] of Object.entries(p)) {
-    if (src.startsWith('r2')) g.チーム戦 += v; else if (src.startsWith('r3')) g.R3 += v; else if (/^m\d{6,}/.test(src)) g.手動 += v;
-    else if (ql[src]?.round === 4) g.R4 += v; else g.個人戦 += v;
+    if (src.startsWith('r2')) g.チーム戦 += v; else if (src.startsWith('r3')) g.少数決 += v; else if (/^m\d{6,}/.test(src)) g.手動 += v;
+    else if (ql[src]?.round === 4) g.一発逆転 += v; else g.個人戦 += v;
   }
   return Object.entries(g).filter(([, v]) => v).map(([kk, v]) => `${kk} ${v > 0 ? '+' : ''}${fmtN(v)}`).join('　');
 }
@@ -387,14 +499,13 @@ function pgTimer() {
 // ===== 管理：参加者 =====
 function pgPeople() {
   const us = users();
-  return head('参加者・チーム・ペア', '全員の状態の確認と、手動での調整ができます。')
-    + box(`参加者（${uids().length}人）`, `<div class="scroll"><table class="tbl"><tr><th>参加者</th><th>接続</th><th>チーム</th><th>ペア</th><th style="text-align:right">得点</th><th></th></tr>
+  return head('参加者・チーム', '全員の状態の確認と、手動での調整ができます。')
+    + box(`参加者（${uids().length}人）`, `<div class="scroll"><table class="tbl"><tr><th>参加者</th><th>接続</th><th>チーム</th><th style="text-align:right">得点</th><th></th></tr>
       ${uids().map(k => `<tr><td>${who(k)}</td><td>${S.presence?.[k] ? '🟢' : '⚪'}</td><td>${tb(us[k].team)}${us[k].team && S.teams?.[us[k].team]?.leader === k ? ' 👑' : ''}</td>
-        <td>${us[k].pair ? us[k].pair.split('-').filter(x => x !== k).map(who).join('') : '—'}</td><td class="r">${fmtN(total(k))}</td>
+        <td class="r">${fmtN(total(k))}</td>
         <td style="text-align:right">${us[k].uid ? b('unbind', '端末の付け替えを許可', `data-u="${k}"`) : '<span class="hint">付け替え待ち</span>'} ${b('deluser', '削除', `data-u="${k}"`, 'warn')}</td></tr>`).join('')}</table></div>
       <p class="hint">参加者がスマホを変えたいときは「端末の付け替えを許可」を押してから、新しい端末で「IDで復帰」をしてもらいます。</p>`)
-    + box('チーム', teamTable(S.teams || {}) + `<div class="rowf" style="margin-top:10px">ID <input id="mt_u" class="s" data-keep> を チーム <input id="mt_t" class="s" data-keep> に ${b('mteam', '入れる', '', 'main')} ${b('mleader', 'リーダーにする')} ${b('unteam', 'チームから外す', '', 'warn')}</div>`)
-    + box('ペア', pairTable(S.pairs || {}) + `<div class="rowf" style="margin-top:10px">ID <input id="mp_a" class="s" data-keep> と ID <input id="mp_b" class="s" data-keep> を ${b('mpair', 'ペアにする', '', 'main')}</div>`);
+    + box('チーム', teamTable(S.teams || {}) + `<div class="rowf" style="margin-top:10px">ID <input id="mt_u" class="s" data-keep> を チーム <input id="mt_t" class="s" data-keep> に ${b('mteam', '入れる', '', 'main')} ${b('mleader', 'リーダーにする')} ${b('unteam', 'チームから外す', '', 'warn')}</div>`);
 }
 
 // ===== 管理：得点 =====
@@ -428,6 +539,24 @@ async function teamRemove(k) {
 async function unpair(pid) {
   const p = S.pairs?.[pid]; if (!p) return;
   await db.update('', { [`pairs/${pid}`]: null, [`users/${p.a}/pair`]: null, [`users/${p.b}/pair`]: null, [`users/${p.a}/pairReq`]: null, [`users/${p.b}/pairReq`]: null });
+}
+async function minorAsk(qid) {
+  const m = S.minor || {}, x = S.secret?.mlist?.[qid]; if (!x) return;
+  if (!m.players) return alert('先に「準備する」を押してください');
+  if (m.q?.open) return alert('いまの問題が締め切られてから出題してください');
+  if (m.q && !m.q.judged) return alert('集計が終わるまで少し待ってください');
+  if (m.used?.[qid] && !confirm('この問題はもう出しました。もう一度出しますか？')) return;
+  const r = (m.round || 0) + 1, rk = 'r' + r, limit = Math.max(3, +val('minorsec') || S.cfg.minorSec);
+  await db.set('mvotes/' + rk, null);
+  await db.update('minor', { round: r, [`used/${qid}`]: r, q: { rk, r, qid, a: x.a, b: x.b, limit, open: true, judged: false, startAt: TS }, ended: null });
+  await setState({ phase: 'minor', result: null });
+}
+async function minorJudgeNow() {          // 締切後の自動判定（管理者画面が行う）
+  const m = S.minor || {}, q = m.q; if (!q || q.open || q.judged) return;
+  const votes = (await db.get('mvotes/' + q.rk)) || {};
+  const J = minorJudge(minorAlive(), votes), up = { [`res/${q.rk}`]: { a: J.a, b: J.b, win: J.win, pick: J.pick }, 'q/judged': true };
+  for (const k of J.out) up[`out/${k}`] = q.r;
+  await db.update('minor', up);
 }
 async function giftStep(path, force) {
   await db.txn(path, cur => {
@@ -480,9 +609,14 @@ const ACT = {
     if (q.round === 4) {
       const totals = Object.fromEntries(uids().map(k => { const p = { ...(points()[k] || {}) }; delete p[qid]; return [k, sum(p)]; }));
       const it = S.r4items || {}, use = !it.applied || it.applied === qid;
-      g = gradeR4(uids(), ans, correct, totals, use ? it : null);
-      for (const k of uids()) g.results[k].bet = g.bet[k];
-      if (use && (it.allin || it.steal || it.ride)) await db.set('r4items/applied', qid);
+      g = gradeR4(uids(), ans, correct, totals, null);      // 妨害アイテムは使わない
+      for (const k of uids()) {
+        const r = g.results[k];
+        if (r.res === 'none') g.deltas[k] = 0;                                   // 答えなかった人は変化なし
+        else if (r.res === 'ng' && S.cfg.r4WrongZero) g.deltas[k] = -Math.max(totals[k] || 0, 0);   // 不正解 → 持ち点0
+        r.pts = g.deltas[k]; r.bet = g.bet[k];
+      }
+      void use;
       g.ctimes = {};
     } else g = gradeNormal(q, uids(), ans, correct, S.cfg);
     await setPoints(qid, g.deltas);
@@ -598,6 +732,66 @@ const ACT = {
   },
   giftskip: el => giftStep(`gift/g${el.dataset.n}/${el.dataset.p}`, true),
 
+  // ---- おでこ整列 ----
+  async linestart() {
+    const ids = teamIds(); if (!ids.length) return alert('チームがありません');
+    if (S.line?.nums && !confirm('数字を配り直してスタートしますか？（前の数字と判定は消えます）')) return;
+    const min = +val('linemin') || S.cfg.lineSec / 60, nums = {};
+    for (const tid of ids) Object.assign(nums, lineDeal(Object.keys(S.teams[tid].members || {})));
+    await db.set('line', { nums });
+    await setPoints('r2line', {}); await db.set('results/r2line', null);
+    const start = db.now() + 5000;
+    await setState({ phase: 'line', lineOpen: true, lineStartAt: start, lineEndAt: start + min * 60000, lineHint: 0, result: null });
+  },
+  lineend: () => setState({ lineOpen: false }),
+  linehint: el => setState({ lineHint: +el.dataset.n }),
+  linejudge: el => { const tid = el.dataset.t, v = el.dataset.v === '1'; return db.set(`line/judge/${tid}`, S.line?.judge?.[tid] === v ? null : v); },
+  async gradeline() {
+    const judge = S.line?.judge || {}, pmap = {}, res = {};
+    const miss = teamIds().filter(t => judge[t] == null && teamNums(t).length);
+    if (miss.length && !confirm(`まだ判定していないチームがあります（チーム${miss.map(sid).join('、')}）。失敗として採点しますか？`)) return;
+    for (const tid of teamIds()) for (const k of Object.keys(S.teams[tid].members || {})) { const ok = judge[tid] === true; pmap[k] = ok ? S.cfg.lineWin : 0; res[k] = { ok, pts: pmap[k] }; }
+    await setPoints('r2line', pmap); await db.set('results/r2line', res);
+    await setState({ result: 'r2line', lineOpen: false });
+  },
+  // ---- 少数決 ----
+  async msave() {
+    const a = val('m_a'), bb = val('m_b'); if (!a || !bb) return alert('A と B の両方を入れてください');
+    const n = await db.txn('meta/mCounter', c => (c || 0) + 1, true);
+    await db.set(`secret/mlist/m${n}`, { a, b: bb, no: mlist().length + 1 });
+    for (const id of ['m_a', 'm_b']) { const i = document.getElementById(id); if (i) i.value = ''; }
+  },
+  async mdel(el) {
+    if (!confirm('この問題を削除しますか？')) return;
+    await db.set(`secret/mlist/${el.dataset.m}`, null);
+    const up = {}; mlist().filter(([k]) => k !== el.dataset.m).forEach(([k], i) => { up[`${k}/no`] = i + 1; }); if (Object.keys(up).length) await db.update('secret/mlist', up);
+  },
+  async minorinit() {
+    if (S.minor?.players && !confirm('少数決をはじめからやり直しますか？（全員が生き残りに戻り、少数決の得点も消えます）')) return;
+    await db.set('minor', { players: Object.fromEntries(uids().map(k => [k, true])), round: 0, showNames: !!S.minor?.showNames });
+    await db.set('mvotes', null); await setPoints('r3minor', {}); await db.set('results/r3minor', null);
+    await setState({ phase: 'minor', result: null });
+  },
+  minorask: el => minorAsk(el.dataset.m),
+  minorrand() {
+    const pool = mlist().filter(([k]) => !S.minor?.used?.[k]);
+    if (!pool.length) return alert('未出題の問題がありません');
+    return minorAsk(pool[Math.floor(Math.random() * pool.length)][0]);
+  },
+  minorclose: () => db.update('minor/q', { open: false }),
+  minorrevive: el => db.set(`minor/out/${el.dataset.u}`, null),
+  async minorgrade() {
+    const m = S.minor || {}, players = minorPlayers(); if (!players.length) return alert('まだ始まっていません');
+    const rounds = Object.keys(m.res || {}).length;
+    if (m.q?.open) return alert('いまのラウンドが終わってから押してください');
+    const res = minorScore(players, m.out, rounds, S.cfg), pmap = Object.fromEntries(players.map(k => [k, res[k].pts]));
+    await setPoints('r3minor', pmap); await db.set('results/r3minor', res);
+    await db.update('minor', { ended: true }); await setState({ result: 'r3minor' });
+  },
+  projwin: el => window.open(location.pathname + '?proj=' + el.dataset.k + (MOCK && location.search.includes('mock') ? '&mock' : ''), 'proj_' + el.dataset.k, 'width=1280,height=760'),
+  projhere: el => { L.proj = el.dataset.k; render(); document.documentElement.requestFullscreen?.().catch(() => {}); },
+  projclose: () => { L.proj = null; document.fullscreenElement && document.exitFullscreen?.(); render(); },
+
   tmpreset: el => { const m = document.getElementById('tm_min'), s2 = document.getElementById('tm_sec'); if (m) m.value = el.dataset.m; if (s2) s2.value = 0; },
   async tmstart() {
     const dur = ((+val('tm_min') || 0) * 60 + (+val('tm_sec') || 0)) * 1000; if (!(dur > 0)) return alert('時間を入れてください');
@@ -631,6 +825,7 @@ const ACT = {
   async cfgsave() {
     const out = {};
     for (const k of Object.keys(CFG_DEFAULT)) {
+      if (!document.getElementById('cfg_' + k)) { out[k] = S.cfg[k]; continue; }
       if (typeof CFG_DEFAULT[k] === 'boolean') { out[k] = !!document.getElementById('cfg_' + k)?.checked; continue; }
       const v = val('cfg_' + k);
       out[k] = Array.isArray(CFG_DEFAULT[k]) ? v.split(/[,\s、]+/).filter(Boolean).map(Number) : Number(v);
@@ -674,12 +869,18 @@ app.addEventListener('click', e => {
     db.set('secret/spotAns', ans.length ? ans : null);
   }
 });
+app.addEventListener('input', e => {        // 入力中の時間は再描画で消えないように覚えておく
+  if (e.target.id === 'minorsec') L.minorSec = e.target.value;
+  if (e.target.id === 'linemin') L.lineMin = e.target.value;
+});
 app.addEventListener('change', e => {
   if (e.target.id === 'spotteam') { L.spotTeam = e.target.value; render(); }
+  if (e.target.id === 'mnames') db.set('minor/showNames', e.target.checked);
 });
 
 function tick() {
   for (const el of document.querySelectorAll('[data-deadline]')) el.textContent = fmtSec(+el.dataset.deadline - db.now());
+  for (const el of document.querySelectorAll('[data-pclock]')) el.textContent = mmss(+el.dataset.pclock - db.now());
   for (const el of document.querySelectorAll('[data-tmr]')) { const s2 = Math.ceil(tRemain(S.timer) / 1000); el.textContent = `${Math.floor(s2 / 60)}:${String(s2 % 60).padStart(2, '0')}`; }
 }
 
@@ -687,6 +888,7 @@ function tick() {
 let busy = false;
 setInterval(async () => {
   tick();
+  if (PROJ) { render(); return; }       // 投影用ウィンドウは表示だけ（判定などは管理画面が行う）
   if (busy) return; busy = true;
   try {
     const st = S.state || {}, now = db.now();
@@ -694,6 +896,11 @@ setInterval(async () => {
       if (q.open && q.limit && now > q.startAt + q.limit * 1000 + 1500) await db.update('questions/' + qid, { open: false });
     if (st.toolOpen && now > st.toolEndAt) await setState({ toolOpen: false });
     if (st.spotOpen && now > st.spotEndAt) await setState({ spotOpen: false });
+    if (st.lineOpen && now > st.lineEndAt) await setState({ lineOpen: false });
+    const mq = S.minor?.q;
+    if (mq?.open && now > mq.startAt + mq.limit * 1000 + 1500) await db.update('minor/q', { open: false });
+    else if (mq && !mq.open && !mq.judged) await minorJudgeNow();
+    if (L.proj) render();
     const up = {};
     for (const [gk, games] of Object.entries(S.gift || {})) {          // R3：時間切れの保険と、終わったペアへの自動加点
       const n = gk.slice(1);
