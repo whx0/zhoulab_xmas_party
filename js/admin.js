@@ -464,7 +464,7 @@ function projLine() {
   const clock = open ? `<div class="pclock" data-pclock="${r.endAt}"></div>` : r.startAt ? `<div class="pclock up">TIME UP</div>` : r.dealAt ? `<div class="pclock up">READY</div>` : '';
   const hs = lineHints(teamNums(tid).map(x => x.n));
   return head0 + `<div class="pbigteam">TEAM <b>${esc(sid(tid))}</b></div>` + clock
-    + `<div class="phints">${hint && hs.length ? hs.slice(0, hint).map((h, i) => `<div class="phint"><span>${i + 1}</span><div>${esc(h.ja)}<small>${esc(h.en)}</small></div></div>`).join('') : '<div class="pnone">HINT —</div>'}</div>`;
+    + `<div class="phints">${hint && hs.length ? hs.slice(0, hint).map((h, i) => `<div class="phint"><span>${i + 1}</span><div>${esc(h.en)}<small>${esc(h.ja)}　/　${esc(h.zh)}</small></div></div>`).join('') : '<div class="pnone">HINT —</div>'}</div>`;
 }
 function projMinor() {
   const m = S.minor || {}, q = m.q, now = db.now(), N = S.cfg.minorRounds, alive = minorAlive();

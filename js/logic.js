@@ -172,7 +172,7 @@ export function lineHints(nums) {
   const odd = v.filter(x => x % 2).length, diff = Math.max(...v) - Math.min(...v), tot = v.reduce((a, b) => a + b, 0);
   const d10 = Math.floor(diff / 10) * 10, s10 = Math.floor(tot / 10) * 10;
   return [
-    { ja: `奇数は ${odd} 人`, en: `${odd} odd number${odd === 1 ? '' : 's'}`, zh: `奇数有 ${odd} 个` },
+    { ja: `奇数は ${odd} 人`, en: `${odd} ${odd === 1 ? 'person has' : 'people have'} an odd number`, zh: `奇数有 ${odd} 个` },
     d10 ? { ja: `一番大きい数 − 一番小さい数 は ${d10} 以上`, en: `Largest − smallest ≥ ${d10}`, zh: `最大数 − 最小数 ≥ ${d10}` }
       : { ja: '一番大きい数 − 一番小さい数 は 10 未満', en: 'Largest − smallest < 10', zh: '最大数 − 最小数 < 10' },
     { ja: `全員の合計は ${s10} 以上`, en: `Total of all numbers ≥ ${s10}`, zh: `所有数字之和 ≥ ${s10}` },
