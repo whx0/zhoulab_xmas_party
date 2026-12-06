@@ -402,7 +402,7 @@ function pgLine() {
   return head('チーム戦・おでこ整列', 'チームごとに1チームずつ行います。スマホに1〜100の数字が出ます（チーム内で重複なし）。おでこに当てて、自分の数字は見ずに小さい順に並びます。<br>ヒントは投影画面に出ます。答え合わせはスマホを下ろすだけ。成功したチームの全員に得点が入ります。')
     + `<div class="steps">
       ${step(1, '参加者の画面を「おでこ整列」にする（ルールを表示）', '', phaseBtn('line'), st.phase === 'line' ? 'done' : 'now')}
-      ${step(2, 'やるチームを選ぶ（投影画面にもこのチームが出ます）', pick, projBtns('line'), cur ? 'done' : st.phase === 'line' ? 'now' : '')}
+      ${step(2, 'やるチームを選ぶ（投影画面にもこのチームが出ます）', pick + (cur ? `<div style="margin-top:8px">${b('linereset', `↺ チーム${esc(sid(cur))}をやり直す（数字・時間・ヒント・判定を消して最初から）`, '', 'warn')}</div>` : ''), projBtns('line'), cur ? 'done' : st.phase === 'line' ? 'now' : '')}
       ${cur ? `
       ${step(3, `${T}に数字を配る`, '選んだチームのスマホに「おでこに当てて！」と5秒数えてから数字が出ます。ほかのチームのスマホには出ません。', dealt && !r.startAt ? `<span class="ok">✓ 配布済み</span> ${b('linedeal', '配り直す')}` : !dealt ? b('linedeal', '🎲 数字を配る', '', 'main big') : '', dealt ? 'done' : 'now')}
       ${step(4, `${T}のスタート`, `時間 <input id="linemin" class="s" type="number" step="0.5" value="${L.lineMin ?? S.cfg.lineSec / 60}" data-keep> 分${open ? `<br>🟢 進行中 残り ${timer(r.endAt)} 秒` : ended ? '<br>終了しました' : ''}`,
@@ -410,6 +410,7 @@ function pgLine() {
       ${step(5, 'ヒントを1つずつ公開（投影画面に出ます）', `いま ${hint} / 3 個公開中`, [1, 2, 3].map(n => b('linehint', `ヒント${n}`, `data-n="${n}"`, hint >= n ? 'on' : n === hint + 1 ? 'main' : '')).join(' ') + (hint ? ' ' + b('linehint', '隠す', 'data-n="0"') : ''), open && hint < 3 ? 'now' : hint ? 'done' : '')}
       ${step(6, 'スマホを下ろして答え合わせ → 判定', `${T}は${j === true ? '<b>成功</b>' : j === false ? '<b>失敗</b>' : 'まだ判定していません'}`, `${b('linejudge', '○ 成功', `data-t="${cur}" data-v="1"`, j === true ? 'main' : '')} ${b('linejudge', '× 失敗', `data-t="${cur}" data-v="0"`, j === false ? 'warn' : '')}`, ended && j == null ? 'now' : j != null ? 'done' : '')}` : ''}
       ${step(cur ? 7 : 3, '全チームが終わったら採点して、スマホに結果を表示', `判定済み ${judged} / ${ids.length} チーム。成功チームの全員に +${fmtN(S.cfg.lineWin)} 点、失敗は 0 点。`, graded ? `<span class="ok">✓ 採点済み</span> ${b('gradeline', 'やり直す')}` : b('gradeline', '✅ 採点する', '', judged && judged === ids.length ? 'main big' : ''), graded ? 'done' : judged && judged === ids.length ? 'now' : '')}</div>`
+    + box('リセット', `<p class="hint">リハーサルのあとなどに。全チームの数字・時間・ヒント・判定と、おでこ整列の得点をすべて消します。</p>${b('lineresetall', '↺ おでこ整列を全部リセット', '', 'warn')}`)
     + box('全チームの数字・ヒント・判定', ids.length ? `<div class="scroll"><table class="tbl"><tr><th>チーム</th><th>状態</th><th>正しい並び（小さい順）</th><th>ヒント</th></tr>
       ${ids.map(tid => { const nums = teamNums(tid), hs = lineHints(nums.map(x => x.n)), h = lineRun(tid).hint || 0, [lb] = lineStatus(tid);
         return `<tr class="${tid === cur ? 'sel' : ''}"><td>${tb(tid)}</td><td>${lb}</td><td>${nums.length ? nums.map(x => `<b style="font-size:18px">${x.n}</b> <span class="hint">${esc(name(x.k))}</span>`).join('　→　') : '<span class="muted">未配布</span>'}</td>
@@ -761,6 +762,17 @@ const ACT = {
     const tid = S.state?.lineTeam, r = lineRun(tid); if (!r.dealAt) return alert('先に数字を配ってください');
     const min = +val('linemin') || S.cfg.lineSec / 60, start = Math.max(db.now(), r.dealAt);
     await setState({ [`lineRun/${tid}/startAt`]: start, [`lineRun/${tid}/endAt`]: start + min * 60000, [`lineRun/${tid}/open`]: true });
+  },
+  async linereset() {
+    const tid = S.state?.lineTeam; if (!tid) return;
+    if (!confirm(`チーム${sid(tid)}をやり直しますか？（数字・時間・ヒント・判定が消えて、配る前に戻ります）`)) return;
+    const up = { [`judge/${tid}`]: null }; for (const k of Object.keys(S.teams?.[tid]?.members || {})) up[`nums/${k}`] = null;
+    await db.update('line', up); await setState({ [`lineRun/${tid}`]: null });
+  },
+  async lineresetall() {
+    if (!confirm('おでこ整列を全部リセットしますか？（全チームの数字・判定・得点が消えます）')) return;
+    await db.set('line', null); await setPoints('r2line', {}); await db.set('results/r2line', null);
+    await setState({ lineRun: null, lineTeam: null, result: null });
   },
   lineend: () => setState({ [`lineRun/${S.state?.lineTeam}/open`]: false }),
   linehint: el => setState({ [`lineRun/${S.state?.lineTeam}/hint`]: +el.dataset.n }),
