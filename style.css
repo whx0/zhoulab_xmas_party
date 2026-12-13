@@ -546,3 +546,35 @@ body.admin { background: #f3f2ee; min-height: 100vh; font-size: 14px; }
 .proj .phints { max-width: 1100px; margin: 2vh auto 0; text-align: left; }
 .proj .phints .phint { font-size: clamp(26px, 3.2vw, 48px); margin: 2.2vh 0; }
 .proj .phints .pnone { text-align: center; }
+
+/* ---- 個人戦の投影：動画＋回答した人 ---- */
+.proj.pquiz { display: flex; flex-direction: column; padding: 2vh 3vw 2vh; overflow: hidden; }
+.proj .ptop { display: flex; gap: 10px; align-items: center; min-height: 30px; }
+.proj .pfolder { font-size: 12px; padding: 5px 12px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, .25); background: rgba(255, 255, 255, .06); cursor: pointer; opacity: .7; }
+.proj .pfolder:hover { opacity: 1; }
+.proj .pfn { font-size: 12px; opacity: .6; } .proj .pwarn { font-size: 13px; color: #ff9aa6; }
+.proj .pqhead { display: flex; justify-content: space-between; align-items: baseline; margin: .5vh 0 1vh; }
+.proj .pql { font-family: "Cormorant Garamond", serif; letter-spacing: .35em; color: #e3cc95; font-size: clamp(18px, 2vw, 30px); }
+.proj .pql b { font-family: "Playfair Display", serif; letter-spacing: 0; color: #fff; font-size: 1.6em; margin-left: 8px; }
+.proj .pqt { font-family: "Playfair Display", serif; font-weight: 600; font-size: clamp(34px, 4.2vw, 66px); font-variant-numeric: lining-nums tabular-nums; }
+.proj .pqt.up { color: #e3cc95; font-size: clamp(26px, 3vw, 48px); }
+.proj .vslot { flex: 1; min-height: 0; }
+.proj .pbig { flex: 1; display: flex; align-items: center; justify-content: center; font-family: "Cormorant Garamond", serif; font-size: clamp(60px, 9vw, 150px); color: #e3cc95; }
+.proj .pbig b { font-family: "Playfair Display", serif; color: #fff; font-size: 1.7em; margin-left: 14px; }
+.proj .panswers { flex: none; margin-top: 1.5vh; padding: 1.4vh 1.4vw; border-radius: 16px; background: rgba(255, 255, 255, .06); border: 1px solid rgba(227, 204, 149, .35); text-align: left; }
+.proj .pac { font-family: "Cormorant Garamond", serif; letter-spacing: .3em; color: #e3cc95; font-size: 15px; margin-bottom: 8px; }
+.proj .pac b { font-family: "Playfair Display", serif; font-size: 26px; color: #fff; letter-spacing: 0; margin: 0 4px; }
+.proj .pchips { display: flex; flex-wrap: wrap; gap: 8px; min-height: 40px; max-height: 21vh; overflow: hidden; }
+.proj .pchip { display: inline-flex; align-items: center; gap: 8px; padding: 6px 14px 6px 8px; border-radius: 999px; background: #fbfaf7; color: #143546; font-size: clamp(15px, 1.4vw, 22px); font-weight: 700; }
+.proj .pchip b { font-family: "Playfair Display", serif; background: #143546; color: #e3cc95; border-radius: 999px; padding: 1px 9px; font-size: .9em; }
+.proj .pchip.first { background: linear-gradient(135deg, #f3dc9c, #c9a96a); box-shadow: 0 0 0 3px rgba(243, 220, 156, .45), 0 6px 20px rgba(201, 169, 106, .45); font-size: clamp(18px, 1.7vw, 26px); }
+.proj .pchip.first svg { width: 1.3em; height: 1.3em; color: #143546; }
+.proj .pchip.new { animation: pchipIn .5s ease-out; }
+@keyframes pchipIn { from { transform: translateY(14px) scale(.85); opacity: 0; } to { transform: none; opacity: 1; } }
+.vstage { position: fixed; z-index: 250; display: none; flex-direction: column; background: #000; border-radius: 14px; overflow: hidden; }
+.vstage video { flex: 1; min-height: 0; width: 100%; object-fit: contain; background: #000; cursor: pointer; }
+.vstage .vbar { flex: none; display: flex; align-items: center; gap: 10px; padding: 8px 14px; background: rgba(11, 31, 43, .95); color: #fff; }
+.vstage .vbtn { background: none; border: 1px solid rgba(255, 255, 255, .3); color: #fff; border-radius: 8px; width: 34px; height: 28px; cursor: pointer; font-size: 13px; }
+.vstage .vtrack { flex: 1; height: 10px; border-radius: 999px; background: rgba(255, 255, 255, .18); cursor: pointer; overflow: hidden; }
+.vstage .vfill { height: 100%; width: 0; background: linear-gradient(90deg, #c9a96a, #f3dc9c); }
+.vstage .vtime { font-family: "Playfair Display", serif; font-variant-numeric: tabular-nums; font-size: 16px; min-width: 96px; text-align: right; }

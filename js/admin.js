@@ -4,7 +4,7 @@ import { ADMIN_EMAILS } from './config.js';
 import { CFG_DEFAULT, toArr, sum, ranking, gradeNormal, gradeR4, rankPoints, toolScore, spotCount,
   other, remaining, giftNew, giftAuto, lineDeal, lineHints, minorJudge, minorScore } from './logic.js';
 import { RULE_KEYS, RULES_DEFAULT, TITLE_DEFAULT } from './i18n.js';
-import { esc, teamColor, CHOICE_COLORS, compressImage, patch, fmtSec, fmtN, sid, ukey, tkey } from './ui.js';
+import { esc, teamColor, CHOICE_COLORS, compressImage, patch, fmtSec, fmtN, sid, ukey, tkey, ICON } from './ui.js';
 
 const app = document.getElementById('app');
 
@@ -23,6 +23,7 @@ if (!MOCK) {
 }
 
 const S = { cfg: CFG_DEFAULT };
+const VID = { files: new Map(), el: null, key: null, url: null };   // 投影画面の動画（PCの中のファイル）
 const PROJ = new URLSearchParams(location.search).get('proj');   // 投影用ウィンドウ（?proj=line / ?proj=minor）
 const L = { page: localStorage.getItem('xmas_admin_page') || 'lobby', spotTeam: '', editQ: null, giftN: null, proj: PROJ };
 const KEYS = ['rules', 'timer', 'state', 'users', 'teams', 'pairs', 'points', 'ctime', 'config', 'presence', 'questions', 'r4items', 'tools', 'secret', 'spot', 'gift', 'results', 'line', 'minor'];
@@ -80,7 +81,8 @@ function render() {
   const st = S.state || {};
   watchAnswers(st.qid);
   watchVotes(S.minor?.q?.rk);
-  if (L.proj) { patch(app, projView()); tick(); return; }
+  if (L.proj) { patch(app, projView()); tick(); syncVideo(); return; }
+  if (VID.el) VID.el.style.display = 'none';
   const live = livePage();
   let groups = [], cur = null, pgGrp = 'live', pgLabel = '', pgNo = 0;
   for (const [k, l, gk] of PAGES) { if (k === 'grp') { cur = { l, gk, items: [] }; groups.push(cur); } else cur.items.push([k, l]); }
@@ -116,11 +118,13 @@ function pgQ() {
         <label>ラウンド <select id="f_round" data-keep>${[[1, '個人戦'], [0, '練習（得点なし）'], [4, '一発逆転（○×）']].map(([v, t]) => `<option value="${v}" ${e?.round === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
         <label>形式 <select id="f_type" data-keep><option value="abcd" ${e?.type === 'abcd' ? 'selected' : ''}>A〜D の4択</option><option value="ox" ${e?.type === 'ox' ? 'selected' : ''}>○×</option></select></label>
         <label>正解 <select id="f_cor" data-keep>${['A', 'B', 'C', 'D', 'O', 'X'].map(c => `<option value="${c}" ${e?.correct === c ? 'selected' : ''}>${lab(c)}</option>`).join('')}</select></label>
-        <label>制限時間 <input id="f_limit" class="s" type="number" value="${e ? e.limit : S.cfg.limitSec}" data-keep> 秒</label></div>
+        <label>制限時間 <input id="f_limit" class="s" type="number" value="${e ? e.limit : S.cfg.limitSec}" data-keep> 秒</label>
+        <label>動画ファイル名（任意） <input id="f_video" value="${esc(e?.video || '')}" placeholder="例：aha1.mp4" style="width:12em" data-keep></label></div>
+      <p class="hint">動画ファイル名：動画の問題だけ入れます。投影画面で「動画フォルダを選ぶ」と、このファイル名の動画を出題と同時に再生します（動画はアップロードされず、その PC の中で再生）。空欄なら動画なし。</p>
       <p class="hint">制限時間 0 ＝ 時間で締め切らない（R4 など、締切ボタンで手動）。○×の問題は正解を ○ か × に。</p>
       <div class="rowf">${b('qsave', e ? '💾 変更を保存' : '＋ 追加する', '', 'main')}${e ? b('qcancel', 'キャンセル') : ''}</div>`)
     + box(`登録済み（${list.length}問）`, list.length ? `<div class="scroll"><table class="tbl"><tr><th>No.</th><th>タイトル</th><th>ラウンド</th><th>形式</th><th>正解</th><th>制限時間</th><th>状態</th><th></th></tr>
-      ${list.map(([k, x]) => `<tr><td>${x.no}</td><td><b>${esc(x.title || '')}</b></td><td>${RN[x.round]}</td><td>${x.type === 'ox' ? '○×' : 'A〜D'}</td><td><b>${lab(x.correct)}</b></td><td>${x.limit ? x.limit + '秒' : '手動'}</td>
+      ${list.map(([k, x]) => `<tr><td>${x.no}</td><td><b>${esc(x.title || '')}</b>${x.video ? ` <span class="hint">🎬 ${esc(x.video)}</span>` : ''}</td><td>${RN[x.round]}</td><td>${x.type === 'ox' ? '○×' : 'A〜D'}</td><td><b>${lab(x.correct)}</b></td><td>${x.limit ? x.limit + '秒' : '手動'}</td>
         <td>${S.questions?.[k] ? (S.questions[k].graded ? '採点済' : '出題済') : '<span class="muted">未出題</span>'}</td>
         <td>${b('qedit', '編集', `data-q="${k}"`)} ${b('qdel', '削除', `data-q="${k}"`, 'warn')}</td></tr>`).join('')}</table></div>` : '<p class="muted">まだありません</p>')
     + minorQBox();
@@ -250,11 +254,12 @@ function questionList(rounds) {
 }
 function pgR1() {
   return head('練習・個人戦', 'PowerPointで問題を映しながら、「▶ 出題」→（自動で締切）→「採点する」を繰り返します。')
+    + box('投影画面（回答した人を前に出す）', `<p class="hint">回答した人の ID・名前が、確定した順に画面の下へ出ます（1番乗りに王冠）。何を選んだかは出ません。動画の問題は、投影画面で動画フォルダを選んでおくと出題と同時に再生されます。</p>${projBtns('quiz')}`)
     + questionPanel([0, 1]) + questionList([0, 1]);
 }
 function pgR4() {
   return head('一発逆転', `難しめの○×問題を出します。賭け金は各自スマホで入力します。正解なら賭けた分を足し、不正解なら${S.cfg.r4WrongZero ? '<b>持ち点が0</b>になります' : '賭けた分を引きます'}（「配点・設定」で変更）。答えなかった人は変化なし。`)
-    + questionPanel([4]) + questionList([4]);
+    + box('投影画面', projBtns('quiz')) + questionPanel([4]) + questionList([4]);
 }
 function pgR4Items_unused() {   // 妨害アイテム（使わなくなった）
   const it = S.r4items || {}, ITEMS = {};
@@ -453,9 +458,62 @@ function pgMinor() {
 // ===== 投影画面（プロジェクター用） =====
 function projView() {
   const kind = L.proj, close = PROJ ? '' : `<button class="pclose" data-act="projclose">✕ 閉じる</button>`;
-  return `<div class="proj">${close}${kind === 'line' ? projLine() : projMinor()}</div>`;
+  return `<div class="proj ${kind === 'quiz' ? 'pquiz' : ''}">${close}${kind === 'line' ? projLine() : kind === 'quiz' ? projQuiz() : projMinor()}</div>`;
 }
 const mmss = ms => { const s2 = Math.max(0, Math.ceil(ms / 1000)); return `${Math.floor(s2 / 60)}:${String(s2 % 60).padStart(2, '0')}`; };
+// ---- 個人戦の投影：動画（任意）＋回答した人 ----
+function projQuiz() {
+  const st = S.state || {}, qid = st.qid, q = S.questions?.[qid], ql = S.secret?.qlist?.[qid] || {}, now = db.now();
+  const pick = `<label class="pfolder">🎬 動画フォルダを選ぶ<input type="file" id="vfolder" webkitdirectory multiple hidden></label><label class="pfolder">ファイルを選ぶ<input type="file" id="vfiles" accept="video/*" multiple hidden></label>
+    <span class="pfn">${VID.files.size ? `動画 ${VID.files.size} 本` : ''}</span>`;
+  if (!q || ![0, 1, 4].includes(q.round)) return `<div class="ptop">${pick}</div><div class="ph"><div class="pe">QUIZ</div><div class="pt">Get <em>Ready</em></div></div>`;
+  const end = q.limit ? q.startAt + q.limit * 1000 : 0, open = q.open && (!end || now < end);
+  const ans = Object.entries(S.answers || {}).sort((a, b) => (a[1].t || 0) - (b[1].t || 0));
+  const hasVid = !!ql.video, file = hasVid && VID.files.get(ql.video);
+  const label = q.round === 0 ? 'PRACTICE' : q.round === 4 ? 'ALL OR NOTHING' : 'QUESTION';
+  const status = open ? (end ? `<span class="pqt" data-pclock="${end}"></span>` : '<span class="pqt">OPEN</span>') : '<span class="pqt up">TIME UP</span>';
+  const chips = ans.map(([k, a], i) => `<span class="pchip ${i === 0 ? 'first' : ''} ${now - (a.t || 0) < 1500 ? 'new' : ''}">${i === 0 ? ICON.crown : ''}<b>${esc(sid(k))}</b>${esc(name(k))}</span>`).join('');
+  return `<div class="ptop">${pick}${hasVid && !file ? `<span class="pwarn">「${esc(ql.video)}」が見つかりません</span>` : ''}</div>
+    <div class="pqhead"><span class="pql">${label} <b>${q.no}</b></span>${status}</div>
+    ${hasVid ? '<div id="vslot" class="vslot"></div>' : `<div class="pbig">Q<b>${q.no}</b></div>`}
+    <div class="panswers"><div class="pac">ANSWERED <b>${ans.length}</b> / ${uids().length}</div><div class="pchips">${chips || '<span class="pnone">—</span>'}</div></div>`;
+}
+// 動画は再描画で消えないよう、画面とは別に置いて #vslot の位置に重ねる
+function syncVideo() {
+  const st = S.state || {}, qid = st.qid, q = S.questions?.[qid], ql = S.secret?.qlist?.[qid] || {};
+  const slot = L.proj === 'quiz' && document.getElementById('vslot'), file = slot && ql.video && VID.files.get(ql.video);
+  if (!VID.el) {
+    VID.el = document.createElement('div'); VID.el.className = 'vstage';
+    VID.el.innerHTML = '<video playsinline preload="auto"></video><div class="vbar"><button class="vbtn" data-v="play">▶</button><button class="vbtn" data-v="re">⟲</button><div class="vtrack"><div class="vfill"></div></div><span class="vtime">0:00 / 0:00</span></div>';
+    document.body.appendChild(VID.el);
+    const v = VID.el.querySelector('video'), fill = VID.el.querySelector('.vfill'), tm = VID.el.querySelector('.vtime'), pb = VID.el.querySelector('[data-v=play]');
+    const f = x => `${Math.floor(x / 60)}:${String(Math.floor(x % 60)).padStart(2, '0')}`;
+    const upd = () => { const d = v.duration || 0; fill.style.width = (d ? v.currentTime / d * 100 : 0) + '%'; tm.textContent = `${f(v.currentTime || 0)} / ${f(d)}`; pb.textContent = v.paused ? '▶' : '❚❚'; };
+    for (const ev of ['timeupdate', 'play', 'pause', 'loadedmetadata', 'seeked']) v.addEventListener(ev, upd);
+    VID.el.addEventListener('click', e => {
+      const t = e.target.closest('[data-v]');
+      if (t?.dataset.v === 're') { v.currentTime = 0; v.play().catch(() => {}); }
+      else if (t?.dataset.v === 'play' || e.target === v) v.paused ? v.play().catch(() => {}) : v.pause();
+      else if (e.target.closest('.vtrack')) { const r = e.target.closest('.vtrack').getBoundingClientRect(); v.currentTime = (e.clientX - r.left) / r.width * (v.duration || 0); }
+    });
+  }
+  const v = VID.el.querySelector('video');
+  if (!file) { VID.el.style.display = 'none'; if (!v.paused) v.pause(); return; }
+  const r = slot.getBoundingClientRect();
+  Object.assign(VID.el.style, { display: 'flex', left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px' });
+  const key = qid + ':' + q.startAt;
+  if (VID.key !== key) {                                   // 新しく出題されたら、頭から再生
+    VID.key = key;
+    if (VID.url) URL.revokeObjectURL(VID.url);
+    VID.url = URL.createObjectURL(file); v.src = VID.url; v.currentTime = 0;
+    if (q.open) v.play().catch(() => {});
+  }
+}
+function loadVideos(list) {
+  for (const f of list) if (f.type.startsWith('video/') || /\.(mp4|mov|webm|m4v|mkv)$/i.test(f.name)) VID.files.set(f.name, f);
+  VID.key = null; render();
+}
+
 function projLine() {
   const st = S.state || {}, now = db.now(), tid = st.lineTeam, r = tid ? lineRun(tid) : {}, hint = r.hint || 0;
   const head0 = `<div class="ph"><div class="pe">TEAM GAME</div><div class="pt">Forehead <em>Lineup</em></div><div class="ps">おでこ整列 · 小さい順に並ぼう</div></div>`;
@@ -591,7 +649,7 @@ const ACT = {
     const round = +val('f_round'), type = val('f_type'), correct = val('f_cor'), limit = Math.max(0, +val('f_limit') || 0);
     if (type === 'ox' && !['O', 'X'].includes(correct)) return alert('○×の問題は、正解を ○ か × にしてください');
     if (type === 'abcd' && !['A', 'B', 'C', 'D'].includes(correct)) return alert('A〜Dの問題は、正解を A〜D から選んでください');
-    const data = { round, type, correct, limit, title: val('f_title') || null, choices: null };
+    const data = { round, type, correct, limit, title: val('f_title') || null, video: val('f_video') || null, choices: null };
     if (L.editQ) { await db.update(`secret/qlist/${L.editQ}`, data); L.editQ = null; }
     else {
       const n = await db.txn('meta/qCounter', c => (c || 0) + 1, true);
@@ -821,7 +879,7 @@ const ACT = {
   },
   projwin: el => window.open(location.pathname + '?proj=' + el.dataset.k + (MOCK && location.search.includes('mock') ? '&mock' : ''), 'proj_' + el.dataset.k, 'width=1280,height=760'),
   projhere: el => { L.proj = el.dataset.k; render(); document.documentElement.requestFullscreen?.().catch(() => {}); },
-  projclose: () => { L.proj = null; document.fullscreenElement && document.exitFullscreen?.(); render(); },
+  projclose: () => { if (VID.el) { VID.el.querySelector('video').pause(); VID.el.style.display = 'none'; } L.proj = null; document.fullscreenElement && document.exitFullscreen?.(); render(); },
 
   tmpreset: el => { const m = document.getElementById('tm_min'), s2 = document.getElementById('tm_sec'); if (m) m.value = el.dataset.m; if (s2) s2.value = 0; },
   async tmstart() {
@@ -906,6 +964,7 @@ app.addEventListener('input', e => {        // 入力中の時間は再描画で
 });
 app.addEventListener('change', e => {
   if (e.target.id === 'spotteam') { L.spotTeam = e.target.value; render(); }
+  if (e.target.id === 'vfolder' || e.target.id === 'vfiles') loadVideos([...e.target.files]);
   if (e.target.id === 'mnames') db.set('minor/showNames', e.target.checked);
 });
 
@@ -946,3 +1005,5 @@ setInterval(async () => {
   } finally { busy = false; }
 }, 500);
 render();
+
+addEventListener('resize', () => { if (L.proj) syncVideo(); });
