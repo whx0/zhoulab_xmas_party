@@ -184,7 +184,7 @@ const R = {
   },
 };
 
-export const RULE_KEYS = [['lobby', '受付・待機'], ['practice', '練習問題'], ['solo', '個人戦'], ['team', 'チーム作り'], ['nasa', 'チーム戦・NASAゲーム'], ['line', 'チーム戦・おでこ整列'], ['minor', '少数決サバイバル'], ['final', '一発逆転']];
+export const RULE_KEYS = [['lobby', '受付・待機'], ['practice', '練習問題'], ['solo', '個人戦'], ['team', 'チーム作り'], ['nasa', 'チーム戦・NASAゲーム'], ['line', 'チーム戦・おでこ整列'], ['minor', '少数決サバイバル']];
 // 見出しの初期値（管理画面で変更できる）
 export const TITLE_DEFAULT = { practice: 'Question No.{no}', solo: 'Question No.{no}', team: 'Make a Team', pair: 'Find a Partner', nasa: 'Survival Kit', spot: 'Find the Difference', gift: 'Present Game', line: 'Forehead Lineup', minor: 'Minority Wins', final: 'All or Nothing' };
 export const RULES_DEFAULT = R;

@@ -67,9 +67,9 @@ const playerURL = () => location.href.replace(/admin\.html.*$/, '');
 const PAGES = [
   ['grp', '準備', 'prep'], ['q', '問題リスト'], ['mat', 'チーム戦の素材'], ['rules', '見出し・ルール'], ['cfg', '配点・設定'],
   ['grp', '本番（左から順に）', 'live'], ['lobby', '受付'], ['r1', '練習・個人戦'], ['team', 'チーム作り'], ['tools', 'チーム戦・NASAゲーム'], ['line', 'チーム戦・おでこ整列'],
-  ['minor', '少数決サバイバル'], ['r4', '一発逆転'], ['final', '結果発表'],
+  ['minor', '少数決サバイバル'], ['final', '結果発表'],
   ['grp', 'ツール', 'tool'], ['timer', 'タイマー'], ['people', '参加者・チーム'], ['score', '得点の修正'],
-  // 間違い探し・ペア作り・プレゼントゲームはページから外した（コードは下に残してある）
+  // 間違い探し・ペア作り・プレゼントゲーム・一発逆転はページから外した（コードは下に残してある）
 ];
 function livePage() {
   const st = S.state || {}, q = S.questions?.[st.qid];
@@ -115,13 +115,13 @@ function pgQ() {
   return head('問題リスト', '当日出す問題を、出す順番に登録します。正解を入れておくと、採点ボタンで自動採点されます。<br>問題文・画像はPowerPointで見せます。スマホには A〜D（○×）のボタンだけが出ます。「タイトル」は管理用（採点画面で、どの問題か分かるように）です。')
     + box(e ? `問題を編集（No.${e.no}）` : '問題を追加', `<div class="rowf">
         <label>タイトル <input id="f_title" value="${esc(e?.title || '')}" placeholder="例：サンタクロースの出身地" style="width:16em" data-keep></label>
-        <label>ラウンド <select id="f_round" data-keep>${[[1, '個人戦'], [0, '練習（得点なし）'], [4, '一発逆転（○×）']].map(([v, t]) => `<option value="${v}" ${e?.round === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
+        <label>ラウンド <select id="f_round" data-keep>${[[1, '個人戦'], [0, '練習（得点なし）']].map(([v, t]) => `<option value="${v}" ${e?.round === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
         <label>形式 <select id="f_type" data-keep><option value="abcd" ${e?.type === 'abcd' ? 'selected' : ''}>A〜D の4択</option><option value="ox" ${e?.type === 'ox' ? 'selected' : ''}>○×</option></select></label>
         <label>正解 <select id="f_cor" data-keep>${['A', 'B', 'C', 'D', 'O', 'X'].map(c => `<option value="${c}" ${e?.correct === c ? 'selected' : ''}>${lab(c)}</option>`).join('')}</select></label>
         <label>制限時間 <input id="f_limit" class="s" type="number" value="${e ? e.limit : S.cfg.limitSec}" data-keep> 秒</label>
         <label>動画ファイル名（任意） <input id="f_video" value="${esc(e?.video || '')}" placeholder="例：aha1.mp4" style="width:12em" data-keep></label></div>
       <p class="hint">動画ファイル名：動画の問題だけ入れます。投影画面で「動画フォルダを選ぶ」と、このファイル名の動画を出題と同時に再生します（動画はアップロードされず、その PC の中で再生）。空欄なら動画なし。</p>
-      <p class="hint">制限時間 0 ＝ 時間で締め切らない（R4 など、締切ボタンで手動）。○×の問題は正解を ○ か × に。</p>
+      <p class="hint">制限時間 0 ＝ 時間で締め切らない（締切ボタンで手動）。○×の問題は正解を ○ か × に。</p>
       <div class="rowf">${b('qsave', e ? '💾 変更を保存' : '＋ 追加する', '', 'main')}${e ? b('qcancel', 'キャンセル') : ''}</div>`)
     + box(`登録済み（${list.length}問）`, list.length ? `<div class="scroll"><table class="tbl"><tr><th>No.</th><th>タイトル</th><th>ラウンド</th><th>形式</th><th>正解</th><th>制限時間</th><th>状態</th><th></th></tr>
       ${list.map(([k, x]) => `<tr><td>${x.no}</td><td><b>${esc(x.title || '')}</b>${x.video ? ` <span class="hint">🎬 ${esc(x.video)}</span>` : ''}</td><td>${RN[x.round]}</td><td>${x.type === 'ox' ? '○×' : 'A〜D'}</td><td><b>${lab(x.correct)}</b></td><td>${x.limit ? x.limit + '秒' : '手動'}</td>
@@ -188,7 +188,7 @@ const CFG_LABEL = {
   showRank: ['表示', '参加者の結果画面に「現在◯位」を出す'], testMode: ['テスト', 'テストモード（参加者画面に「ログイン画面に戻る」ボタンを出す）'],
 };
 function pgCfg() {
-  const HIDE = ['spotExtra', 'spotRadius', 'giftMul', 'giftTurnSec', 'teamRankPts'];   // ページから外したゲームの設定
+  const HIDE = ['spotExtra', 'spotRadius', 'giftMul', 'giftTurnSec', 'teamRankPts', 'r4WrongZero'];   // ページから外したゲームの設定
   const rows = Object.keys(CFG_DEFAULT).filter(k => !HIDE.includes(k)).map(k => {
     const [g, t] = CFG_LABEL[k] || ['', k], v = S.cfg[k];
     const input = typeof CFG_DEFAULT[k] === 'boolean' ? `<label class="chk"><input type="checkbox" id="cfg_${k}" ${v ? 'checked' : ''}> ON</label>`
