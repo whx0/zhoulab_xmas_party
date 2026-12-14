@@ -2,22 +2,23 @@
 
 // 配点などの初期値（管理者画面の「設定」で変更できる）
 export const CFG_DEFAULT = {
-  r1Max: 1000,          // R1: 出題直後に正解したときの得点
-  r1Min: 500,           // R1: 制限時間ぎりぎりで正解したときの得点
+  r1Max: 10,            // R1: 出題直後に正解したときの得点
+  r1Min: 5,             // R1: 制限時間ぎりぎりで正解したときの得点
   limitSec: 20,         // R1: 制限時間の初期値（秒）
   teamSize: 5,          // チームの定員
   teamRankPts: [600, 500, 400, 300, 200, 100], // R2: チーム順位ごとの得点（同点は同順位・同点）
   pickCount: 10,        // R2: 選ぶ道具の数
+  nasaPer: 5,           // NASA：正解の道具を1個当てるごとの得点（チーム全員に）
   spotExtra: 3,         // R2: 間違い探しの〇の上限 = 正解数 + spotExtra
   spotRadius: 0.04,     // R2: 間違い探しの正解判定の半径（画像の幅に対する割合）
   giftMul: 1,           // R3: ゲーム内得点にかける倍率
   giftTurnSec: 60,      // R3: 1手の制限時間（秒）。時間切れはランダム
   lineSec: 180,         // おでこ整列：制限時間の初期値（秒）
-  lineWin: 300,         // おでこ整列：成功したチームのメンバー全員への得点（失敗は0）
+  lineWin: 10,          // おでこ整列：成功したチームのメンバー全員への得点（失敗は0）
   minorSec: 20,         // 少数決：1問の制限時間（秒）
   minorRounds: 5,       // 少数決：ラウンド数
-  minorSurvive: 100,    // 少数決：1ラウンド生き残るごとの得点
-  minorFinal: 300,      // 少数決：最後まで生き残った人へのボーナス
+  minorSurvive: 5,      // 少数決：1ラウンド生き残るごとの得点
+  minorFinal: 10,       // 少数決：最後まで生き残った人へのボーナス
   r4WrongZero: true,    // R4：不正解なら持ち点を0にする（OFF＝賭けた分だけ減る）
   showRank: true,       // 参加者の結果画面に「現在◯位」を出す
   testMode: false,      // テストモード：参加者画面に「ログイン画面に戻る」ボタンを出す
@@ -99,6 +100,8 @@ export function rankPoints(teamScores, table) {
   return { pts, rank };
 }
 
+// NASA：選んだ道具のうち、正解（点数 > 0）の道具の数
+export const toolHits = (picks, toolPts) => toArr(picks).filter(i => Number(toolPts?.[i]) > 0).length;
 export const toolScore = (picks, toolPts) => toArr(picks).reduce((s, i) => s + (Number(toolPts?.[i]) || 0), 0);
 
 // 間違い探し：正しく見つけた数（1つの〇は1つの正解にだけ対応）

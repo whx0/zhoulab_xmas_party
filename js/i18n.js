@@ -5,6 +5,7 @@ const T = {
   // ---- 共通 ----
   stageSolo: { ja: '個人戦', en: 'Solo Round', zh: '个人赛' },
   stageNasa: { ja: 'チーム戦・NASAゲーム', en: 'Team · NASA Game', zh: '团队赛 · NASA游戏' },
+  hitsLbl: { ja: '個 正解', en: 'CORRECT', zh: '个 正确' },
   stageLine: { ja: 'チーム戦・おでこ整列', en: 'Team · Forehead Line-up', zh: '团队赛 · 额头排序' },
   stageMinor: { ja: '少数決サバイバル', en: 'Minority Survival', zh: '少数派生存' },
   stageSpot: { ja: 'チーム戦・間違い探し', en: 'Team · Spot the Difference', zh: '团队赛 · 找不同' },
@@ -147,9 +148,9 @@ const R = {
     zh: ['一人点击“创建”后会显示队伍编号（此人为队长）。', '其他成员输入该编号加入，每队最多{n}人。', '请让日本学生和留学生各至少2人。'],
   },
   nasa: {
-    ja: ['無人の大自然でサバイバル！持っていく道具を{n}個選びます。', 'まず1人で選び、そのあとチームで話し合ってリーダーが提出します。', 'サバイバル番組「ALONE」の上位者が実際に持っていった道具ほど高得点。チームの順位に応じて全員に加点されます。'],
-    en: ['Survive alone in the wilderness! Pick {n} items to bring.', 'First choose on your own, then discuss as a team; the leader submits.', 'Items actually taken by top finishers of the TV show "ALONE" score higher. Everyone gets points based on the team ranking.'],
-    zh: ['在无人的大自然中求生！选出要带的{n}件物品。', '先自己选，然后和队友讨论，由队长提交。', '节目《ALONE》中优胜者实际携带的物品得分更高。根据团队排名给全员加分。'],
+    ja: ['無人の大自然でサバイバル！持っていく道具を{n}個選びます。', 'まず1人で選び、そのあとチームで話し合ってリーダーが提出します。', 'サバイバル番組「ALONE」の上位者が実際に持っていった道具が正解。チームで当てた数に応じて、全員に得点が入ります。'],
+    en: ['Survive alone in the wilderness! Pick {n} items to bring.', 'First choose on your own, then discuss as a team; the leader submits.', 'The correct items are the ones top finishers of the TV show "ALONE" actually took. Everyone on the team gets points for each correct item.'],
+    zh: ['在无人的大自然中求生！选出要带的{n}件物品。', '先自己选，然后和队友讨论，由队长提交。', '节目《ALONE》中优胜者实际携带的物品为正确答案。按团队猜中的数量给全员加分。'],
   },
   spot: {
     ja: ['チーム全員のスマホに同じ画像が出ます。拡大して違いを探しましょう。', '〇をつけられるのはリーダーだけ（最大{cap}個）。見つけたらリーダーに伝えてください。', '時間内に正しく見つけた数でチームの順位が決まります。'],

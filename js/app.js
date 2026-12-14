@@ -209,6 +209,12 @@ function viewResult() {
       + `<div class="chips"><span class="chip">${ICON.star}${t('survRounds', { n: r.surv ?? 0 })}</span>${rank ? `<span class="chip">${ICON.medal}${t('rankNow', { n: rank })}</span>` : ''}</div>`
       + bottom(waiting('WAITING FOR NEXT', t('waitNext2')));
   }
+  if (ph === 'tools' && r.hits != null) {
+    return hd(t('stageNasa'), 'Team <em>Result</em>')
+      + wreathHTML(`<div class="lbl">YOUR TEAM GOT</div><div class="big xl" style="font-size:72px">${r.hits}</div><div class="lbl">/ ${S.cfg.pickCount} ${t('hitsLbl')}</div>`, { size: 250 })
+      + `<div class="card" style="text-align:center;width:170px;margin:18px auto 0;padding:10px"><div style="font-family:var(--serif);font-size:34px;color:var(--navy)">+${fmtN(r.pts)}</div><div class="lbl" style="font-size:8px">${t('teamPoints')}</div></div>`
+      + bottom(waiting('WAITING FOR NEXT', t('waitNext2')));
+  }
   if (ph === 'tools' || ph === 'spot') {
     return hd(ph === 'tools' ? t('stageNasa') : t('stageSpot'), 'Team <em>Result</em>')
       + wreathHTML(`<div class="lbl">YOUR TEAM IS</div><em>Rank</em><div class="big xl" style="font-size:72px">${r.rank ?? '-'}</div><div class="lbl">${r.rank ? ordinal(r.rank) + ' PLACE' : ''}</div>`, { size: 250 })

@@ -1,7 +1,7 @@
 // 管理者画面（当日の進行順に、上から押していけばいい作り）
 import { db, TS, MOCK, auth } from './db.js';
 import { ADMIN_EMAILS } from './config.js';
-import { CFG_DEFAULT, toArr, sum, ranking, gradeNormal, gradeR4, rankPoints, toolScore, spotCount,
+import { CFG_DEFAULT, toArr, sum, ranking, gradeNormal, gradeR4, rankPoints, toolScore, toolHits, spotCount,
   other, remaining, giftNew, giftAuto, lineDeal, lineHints, minorJudge, minorScore } from './logic.js';
 import { RULE_KEYS, RULES_DEFAULT, TITLE_DEFAULT } from './i18n.js';
 import { esc, teamColor, CHOICE_COLORS, compressImage, patch, fmtSec, fmtN, sid, ukey, tkey, ICON } from './ui.js';
@@ -143,12 +143,12 @@ function minorQBox() {
 // ===== 準備：R2の素材 =====
 function pgMat() {
   const assets = S.toolAssets || [], tp = toArr(S.secret?.toolPts), ans = toArr(S.secret?.spotAns);
-  return head('チーム戦の素材', 'NASAゲーム（道具選び）の画像と点数、間違い探しの画像と正解の位置を登録します。')
+  return head('チーム戦の素材', 'NASAゲーム（道具選び）の画像と、どれが正解の道具かを登録します。')
     + box('① NASAゲーム：道具の画像（ファイル名の順に並びます）', `<div class="rowf"><input type="file" id="toolfiles" accept="image/*" multiple> ${b('toolupload', 'アップロード', '', 'main')} ${assets.length ? b('toolclear', '全部消す', '', 'warn') : ''}</div>
-      <p class="hint">画像ごとに「名前（スマホに表示）」と「点数（歴代上位3人のうち、その道具を持っていった人数）」を入れて保存してください。</p>
+      <p class="hint">画像ごとに「名前（スマホに表示）」を入れ、正解の道具（実際に持っていった道具）に ✓ を付けて保存してください。正解を1個当てるごとに、チーム全員に +${fmtN(S.cfg.nasaPer)} 点です（「配点・設定」で変更）。</p>
       <div class="atiles">${assets.map((a, i) => `<div class="atile"><img src="${a.data}"><div class="muted">${String(i + 1).padStart(2, '0')}</div>
-        <input id="tl${i}" value="${esc(a.label || '')}" placeholder="名前" data-keep><input id="tp${i}" type="number" value="${tp[i] ?? 0}" placeholder="点数" data-keep></div>`).join('')}</div>
-      ${assets.length ? `<div class="rowf" style="margin-top:10px">${b('toolsave', '💾 名前と点数を保存', '', 'main')} <span class="hint">点数の合計：${tp.reduce((s, v) => s + (+v || 0), 0)}</span></div>` : ''}`)
+        <input id="tl${i}" value="${esc(a.label || '')}" placeholder="名前" data-keep><label class="chk"><input id="tp${i}" type="checkbox" ${+tp[i] > 0 ? 'checked' : ''}> 正解</label></div>`).join('')}</div>
+      ${assets.length ? `<div class="rowf" style="margin-top:10px">${b('toolsave', '💾 名前と正解を保存', '', 'main')} <span class="hint">正解の道具：${tp.filter(v => +v > 0).length} 個</span></div>` : ''}`)
     + box('② 間違い探し：画像と正解の位置', `<div class="rowf"><input type="file" id="spotfile" accept="image/*"> ${b('spotupload', 'アップロード', '', 'main')}</div>
       <p class="hint">画像の上をクリックすると正解の位置（緑の点線の円＝判定範囲）が追加されます。もう一度クリックで削除。正解 <b>${ans.length}</b> 個 → 〇をつけられる上限は ${ans.length + S.cfg.spotExtra} 個。</p>
       ${S.spotAsset ? `<div class="spotadm"><div class="spotinner" id="aspot"><img src="${S.spotAsset.data}"><div class="marks" id="amarks"></div></div></div>` : ''}`);
@@ -179,7 +179,7 @@ function pgRules() {
 // ===== 準備：配点・設定 =====
 const CFG_LABEL = {
   r1Max: ['個人戦', 'すぐ正解したときの得点'], r1Min: ['個人戦', '制限時間ぎりぎりで正解したときの得点'], limitSec: ['個人戦', '制限時間の初期値（秒）'],
-  teamSize: ['チーム', 'チームの定員'], teamRankPts: ['チーム戦', 'チーム順位ごとの得点（1位から、カンマ区切り）'], pickCount: ['NASA', '選ぶ道具の数'],
+  teamSize: ['チーム', 'チームの定員'], teamRankPts: ['チーム戦', 'チーム順位ごとの得点（1位から、カンマ区切り）'], pickCount: ['NASA', '選ぶ道具の数'], nasaPer: ['NASA', '正解の道具を1個当てるごとの得点（チーム全員に）'],
   spotExtra: ['間違い探し', '間違い探し：〇の上限＝正解数＋この数'], spotRadius: ['間違い探し', '間違い探し：正解判定の半径（画像の幅に対する割合）'],
   giftMul: ['R3', 'ゲーム内得点にかける倍率'], giftTurnSec: ['R3', '1手の制限時間（秒）'],
   lineSec: ['おでこ整列', '制限時間の初期値（秒）'], lineWin: ['おでこ整列', '成功したチームのメンバー全員への得点（失敗は0点）'],
@@ -188,7 +188,7 @@ const CFG_LABEL = {
   showRank: ['表示', '参加者の結果画面に「現在◯位」を出す'], testMode: ['テスト', 'テストモード（参加者画面に「ログイン画面に戻る」ボタンを出す）'],
 };
 function pgCfg() {
-  const HIDE = ['spotExtra', 'spotRadius', 'giftMul', 'giftTurnSec'];   // ページから外したゲームの設定
+  const HIDE = ['spotExtra', 'spotRadius', 'giftMul', 'giftTurnSec', 'teamRankPts'];   // ページから外したゲームの設定
   const rows = Object.keys(CFG_DEFAULT).filter(k => !HIDE.includes(k)).map(k => {
     const [g, t] = CFG_LABEL[k] || ['', k], v = S.cfg[k];
     const input = typeof CFG_DEFAULT[k] === 'boolean' ? `<label class="chk"><input type="checkbox" id="cfg_${k}" ${v ? 'checked' : ''}> ON</label>`
@@ -295,32 +295,32 @@ const teamTable = teams => Object.keys(teams).length ? `<div class="scroll"><tab
 // ===== 本番：R2 道具選び =====
 function teamToolScores() {
   const tp = toArr(S.secret?.toolPts), sc = {};
-  for (const tid of Object.keys(S.teams || {})) sc[tid] = S.tools?.team?.[tid] ? toolScore(S.tools.team[tid], tp) : 0;
+  for (const tid of Object.keys(S.teams || {})) sc[tid] = S.tools?.team?.[tid] ? toolHits(S.tools.team[tid], tp) : 0;
   return sc;
 }
 function pgTools() {
   const st = S.state || {}, assets = S.toolAssets || [], tp = toArr(S.secret?.toolPts), teams = S.teams || {};
   const solo = S.tools?.solo || {}, tteam = S.tools?.team || {};
   const open = st.phase === 'tools' && st.toolOpen && db.now() < (st.toolEndAt || 0);
-  const tsc = teamToolScores(), trp = rankPoints(tsc, S.cfg.teamRankPts);
+  const tsc = teamToolScores(), per = S.cfg.nasaPer;
   const graded = !!S.results?.r2tools;
   const s1 = st.phase === 'tools' && st.toolStep === 'solo', s2 = st.phase === 'tools' && st.toolStep === 'team';
   const ready = assets.length && tp.some(v => +v);
   const rows = Object.keys(teams).map(tid => {
-    const mem = Object.keys(teams[tid].members || {}), ss = mem.filter(k => solo[k]).map(k => toolScore(solo[k], tp));
+    const mem = Object.keys(teams[tid].members || {}), ss = mem.filter(k => solo[k]).map(k => toolHits(solo[k], tp));
     return { tid, sc: tsc[tid], done: !!tteam[tid], avg: ss.length ? (ss.reduce((a, b) => a + b, 0) / ss.length).toFixed(1) : '—', n: ss.length, m: mem.length };
   }).sort((a, b) => b.sc - a.sc);
-  return head('チーム戦・NASAゲーム', '①まず一人ずつ10個選ぶ → ②チームで話し合ってリーダーが提出 → ③採点（チーム順位で全員に加点）。')
-    + (!ready ? box('⚠ 準備ができていません', `<p>道具の画像と点数を登録してください。 ${b('go', 'チーム戦の素材へ', 'data-p="mat"', 'main')}</p>`) : '')
+  return head('チーム戦・NASAゲーム', `①まず一人ずつ${S.cfg.pickCount}個選ぶ → ②チームで話し合ってリーダーが提出 → ③採点（正解の道具を1個当てるごとに、チーム全員に +${fmtN(per)} 点）。`)
+    + (!ready ? box('⚠ 準備ができていません', `<p>道具の画像と正解を登録してください。 ${b('go', 'チーム戦の素材へ', 'data-p="mat"', 'main')}</p>`) : '')
     + `<div class="steps">
       ${step(1, '個人で選ぶ（スマホを道具選びの画面にして開始）', `時間 <input id="toolmin1" class="s" type="number" value="1" step="0.5" data-keep> 分　${s1 && open ? `🟢 受付中 残り ${timer(st.toolEndAt)} 秒` : ''}`, s1 && open ? b('toolstop', '今すぐ締め切る', '', 'warn') : b('toolstart', '▶ 個人選択を開始', 'data-s="solo"', 'main'), s1 ? (open ? 'now' : 'done') : s2 || graded ? 'done' : 'now')}
       ${step(2, 'チームで話し合って、リーダーが提出', `時間 <input id="toolmin2" class="s" type="number" value="6" step="0.5" data-keep> 分　${s2 && open ? `🟢 受付中 残り ${timer(st.toolEndAt)} 秒` : ''}`, s2 && open ? b('toolstop', '今すぐ締め切る', '', 'warn') : b('toolstart', '▶ チーム提出を開始', 'data-s="team"', 'main'), s2 ? (open ? 'now' : 'done') : graded ? 'done' : '')}
-      ${step(3, '採点して、スマホに順位を表示', 'チームの順位に応じて、メンバー全員に得点が入ります。', graded ? `<span class="ok">✓ 採点済み</span> ${b('grade2', 'やり直す', 'data-k="r2tools"')}` : b('grade2', '✅ 採点する', 'data-k="r2tools"', 'main big'), graded ? 'done' : s2 && !open ? 'now' : '')}</div>`
+      ${step(3, '採点して、スマホに結果を表示', `当てた数 × ${fmtN(per)} 点が、チームのメンバー全員に入ります。`, graded ? `<span class="ok">✓ 採点済み</span> ${b('grade2', 'やり直す', 'data-k="r2tools"')}` : b('grade2', '✅ 採点する', 'data-k="r2tools"', 'main big'), graded ? 'done' : s2 && !open ? 'now' : '')}</div>`
     + `<div class="kpis">${kpi('個人で提出', `${Object.keys(solo).length} / ${uids().length}`)}${kpi('チームで提出', `${Object.keys(tteam).length} / ${Object.keys(teams).length}`)}</div>`
-    + box('結果（発表用）', rows.length ? `<div class="scroll"><table class="tbl"><tr><th>順位</th><th>チーム</th><th>チームの点</th><th>メンバー個人の平均点</th><th>選んだ道具</th><th style="text-align:right">加点</th></tr>
-      ${rows.map(r => `<tr><td>${trp.rank[r.tid]}位</td><td>${tb(r.tid)}</td><td class="r">${r.done ? r.sc : '未提出'}</td><td>${r.avg}（${r.n}/${r.m}人）</td>
-        <td class="hint">${toArr(tteam[r.tid]).map(i => assets[i]?.label || String(i + 1)).join('、')}</td><td class="r">+${fmtN(trp.pts[r.tid])}</td></tr>`).join('')}</table></div>
-      <p class="hint">「チームの点」と「個人の平均点」を並べると、話し合いで良くなったかが分かります。</p>` : '<p class="muted">チームがありません</p>');
+    + box('結果（発表用）', rows.length ? `<div class="scroll"><table class="tbl"><tr><th>チーム</th><th>当てた数</th><th>メンバー個人の平均</th><th>選んだ道具（✓＝正解）</th><th style="text-align:right">加点（1人あたり）</th></tr>
+      ${rows.map(r => `<tr><td>${tb(r.tid)}</td><td class="r">${r.done ? `<b>${r.sc}</b> / ${S.cfg.pickCount}` : '未提出'}</td><td>${r.avg}（${r.n}/${r.m}人）</td>
+        <td class="hint">${toArr(tteam[r.tid]).map(i => (+tp[i] > 0 ? '✓' : '') + (assets[i]?.label || String(i + 1))).join('、')}</td><td class="r">+${fmtN(r.sc * per)}</td></tr>`).join('')}</table></div>
+      <p class="hint">「チームで当てた数」と「個人の平均」を並べると、話し合いで良くなったかが分かります。</p>` : '<p class="muted">チームがありません</p>');
 }
 
 // ===== 本番：R2 間違い探し =====
@@ -746,7 +746,7 @@ const ACT = {
     const assets = S.toolAssets || [], up = {};
     assets.forEach((_, i) => { up[`${i}/label`] = val('tl' + i); });
     await db.update('assets/tools', up);
-    await db.set('secret/toolPts', assets.map((_, i) => +val('tp' + i) || 0));
+    await db.set('secret/toolPts', assets.map((_, i) => document.getElementById('tp' + i)?.checked ? 1 : 0));
     alert('保存しました');
   },
   async toolstart(el) {
@@ -767,7 +767,11 @@ const ACT = {
   spotstop: () => setState({ spotOpen: false }),
   async grade2(el) {
     const k = el.dataset.k;
-    const { pmap, res } = teamMemberResults(k === 'r2tools' ? teamToolScores() : teamSpotScores());
+    let pmap = {}, res = {};
+    if (k === 'r2tools') {             // NASA：当てた数 × 1個あたりの点（順位制ではない）
+      const hits = teamToolScores();
+      for (const [tid, t] of Object.entries(S.teams || {})) for (const m of Object.keys(t.members || {})) { pmap[m] = (hits[tid] || 0) * S.cfg.nasaPer; res[m] = { hits: hits[tid] || 0, pts: pmap[m] }; }
+    } else ({ pmap, res } = teamMemberResults(teamSpotScores()));
     await setPoints(k, pmap); await db.set('results/' + k, res);
     await setState({ result: k, ...(k === 'r2tools' ? { toolOpen: false } : { spotOpen: false }) });
   },
