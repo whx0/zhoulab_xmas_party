@@ -456,7 +456,7 @@ function pgMinor() {
 // ===== 投影画面（プロジェクター用） =====
 function projView() {
   const kind = L.proj, close = PROJ ? '' : `<button class="pclose" data-act="projclose">✕ 閉じる</button>`;
-  return `<div class="proj ${kind === 'quiz' ? 'pquiz' : ''}">${close}${kind === 'line' ? projLine() : kind === 'quiz' ? projQuiz() : projMinor()}</div>`;
+  return `<div class="proj ${kind === 'quiz' ? 'pquiz' : ''}">${close}${kind === 'line' ? projLine() : kind === 'quiz' ? projQuiz() : kind === 'timer' ? projTimer() : projMinor()}</div>`;
 }
 const mmss = ms => { const s2 = Math.max(0, Math.ceil(ms / 1000)); return `${Math.floor(s2 / 60)}:${String(s2 % 60).padStart(2, '0')}`; };
 // ---- 個人戦の投影：動画（任意）＋回答した人 ----
@@ -512,6 +512,14 @@ function loadVideos(list) {
   VID.key = null; render();
 }
 
+// ---- タイマーの投影（文字なし、時間だけ大きく） ----
+function projTimer() {
+  const tm = S.timer || {}, remain = tRemain(tm), end = tm.dur && remain <= 0;
+  return `<div class="ptimer ${end ? 'end' : !tm.running && tm.dur ? 'pause' : ''}"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="46" fill="none" stroke="rgba(255,255,255,.14)" stroke-width=".8"/>
+    <circle class="ptarc" data-ptarc="1" cx="50" cy="50" r="46" fill="none" stroke="#e3cc95" stroke-width="1.6" stroke-linecap="round" stroke-dasharray="289" transform="rotate(-90 50 50)"/>
+    <circle cx="50" cy="50" r="41" fill="none" stroke="rgba(201,169,106,.35)" stroke-width=".35"/></svg>
+    <div class="ptnum">${end ? 'Time up!' : '<span data-tmr="1"></span>'}</div></div>`;
+}
 function projLine() {
   const st = S.state || {}, now = db.now(), tid = st.lineTeam, r = tid ? lineRun(tid) : {}, hint = r.hint || 0;
   const head0 = `<div class="ph"><div class="pe">TEAM GAME</div><div class="pt">Forehead <em>Lineup</em></div><div class="ps">おでこ整列 · 小さい順に並ぼう</div></div>`;
@@ -565,6 +573,7 @@ function pgTimer() {
         <input id="tm_sec" class="s" type="number" min="0" max="59" value="${Math.round((dur % 60000) / 1000)}" data-keep> 秒　${[1, 3, 5, 10].map(m => b('tmpreset', `${m}分`, `data-m="${m}"`)).join(' ')}</span>`, '')}
       ${step(2, 'みんなの画面にタイマーを表示してスタート', live ? (tm.running ? '🟢 表示中・動作中' : remain > 0 ? '⏸ 一時停止中' : '⏰ 時間切れ') : '参加者の画面がタイマーに切り替わります。', b('tmstart', '▶ 表示してスタート', '', 'main big'), live ? 'done' : 'now')}
       ${step(3, '操作', '', live && tm.dur ? (tm.running ? b('tmpause', '⏸ 一時停止') : remain > 0 ? b('tmresume', '▶ 再開') : '') + b('tmadd', '＋30秒', 'data-s="30"') + b('tmadd', '−30秒', 'data-s="-30"') : '<span class="muted">スタート後に使えます</span>', live ? 'now' : '')}</div>`
+    + box('投影画面', `<p class="hint">スクリーンにタイマーを大きく映します。</p>${projBtns('timer')}`)
     + box('いまのタイマー', `<div class="kpi" style="display:inline-block;min-width:240px"><div class="k">${live ? '参加者に表示中' : '表示していません'}</div><div class="v" style="font-size:56px" data-tmr="1"></div></div>`);
 }
 
@@ -973,6 +982,7 @@ app.addEventListener('change', e => {
 function tick() {
   for (const el of document.querySelectorAll('[data-deadline]')) el.textContent = fmtSec(+el.dataset.deadline - db.now());
   for (const el of document.querySelectorAll('[data-pclock]')) el.textContent = mmss(+el.dataset.pclock - db.now());
+  for (const el of document.querySelectorAll('[data-ptarc]')) { const tm = S.timer || {}; el.style.strokeDashoffset = 289 * (1 - (tm.dur ? Math.max(0, tRemain(tm)) / tm.dur : 0)); }
   for (const el of document.querySelectorAll('[data-tmr]')) { const s2 = Math.ceil(tRemain(S.timer) / 1000); el.textContent = `${Math.floor(s2 / 60)}:${String(s2 % 60).padStart(2, '0')}`; }
 }
 
