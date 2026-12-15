@@ -2,7 +2,7 @@
 import { db, TS, MOCK, auth } from './db.js';
 import { ADMIN_EMAILS } from './config.js';
 import { CFG_DEFAULT, toArr, sum, ranking, gradeNormal, gradeR4, rankPoints, toolScore, toolHits, spotCount,
-  other, remaining, giftNew, giftAuto, lineDeal, lineHints, minorJudge, minorScore } from './logic.js';
+  other, remaining, giftNew, giftAuto, lineDeal, lineDealHard, lineVal, lineShow, lineHints, minorJudge, minorScore } from './logic.js';
 import { RULE_KEYS, RULES_DEFAULT, TITLE_DEFAULT } from './i18n.js';
 import { esc, teamColor, CHOICE_COLORS, compressImage, patch, fmtSec, fmtN, sid, ukey, tkey, ICON } from './ui.js';
 
@@ -66,7 +66,7 @@ const playerURL = () => location.href.replace(/admin\.html.*$/, '');
 
 const PAGES = [
   ['grp', '準備', 'prep'], ['q', '問題リスト'], ['mat', 'チーム戦の素材'], ['rules', '見出し・ルール'], ['cfg', '配点・設定'],
-  ['grp', '本番（左から順に）', 'live'], ['lobby', '受付'], ['r1', '練習・個人戦'], ['team', 'チーム作り'], ['tools', 'チーム戦・NASAゲーム'], ['line', 'チーム戦・おでこ整列'],
+  ['grp', '本番', 'live'], ['lobby', '受付'], ['r1', '練習・個人戦'], ['team', 'チーム作り'], ['tools', 'チーム戦・NASAゲーム'], ['line', 'チーム戦・おでこ整列'],
   ['minor', '少数決サバイバル'], ['final', '結果発表'],
   ['grp', 'ツール', 'tool'], ['timer', 'タイマー'], ['people', '参加者・チーム'], ['score', '得点の修正'],
   // 間違い探し・ペア作り・プレゼントゲーム・一発逆転はページから外した（コードは下に残してある）
@@ -149,9 +149,7 @@ function pgMat() {
       <div class="atiles">${assets.map((a, i) => `<div class="atile"><img src="${a.data}"><div class="muted">${String(i + 1).padStart(2, '0')}</div>
         <input id="tl${i}" value="${esc(a.label || '')}" placeholder="名前" data-keep><label class="chk"><input id="tp${i}" type="checkbox" ${+tp[i] > 0 ? 'checked' : ''}> 正解</label></div>`).join('')}</div>
       ${assets.length ? `<div class="rowf" style="margin-top:10px">${b('toolsave', '💾 名前と正解を保存', '', 'main')} <span class="hint">正解の道具：${tp.filter(v => +v > 0).length} 個</span></div>` : ''}`)
-    + box('② 間違い探し：画像と正解の位置', `<div class="rowf"><input type="file" id="spotfile" accept="image/*"> ${b('spotupload', 'アップロード', '', 'main')}</div>
-      <p class="hint">画像の上をクリックすると正解の位置（緑の点線の円＝判定範囲）が追加されます。もう一度クリックで削除。正解 <b>${ans.length}</b> 個 → 〇をつけられる上限は ${ans.length + S.cfg.spotExtra} 個。</p>
-      ${S.spotAsset ? `<div class="spotadm"><div class="spotinner" id="aspot"><img src="${S.spotAsset.data}"><div class="marks" id="amarks"></div></div></div>` : ''}`);
+;
 }
 function drawSpotAdmin() {
   const el = document.getElementById('amarks'); if (!el) return;
@@ -182,7 +180,7 @@ const CFG_LABEL = {
   teamSize: ['チーム', 'チームの定員'], teamRankPts: ['チーム戦', 'チーム順位ごとの得点（1位から、カンマ区切り）'], pickCount: ['NASA', '選ぶ道具の数'], nasaPer: ['NASA', '正解の道具を1個当てるごとの得点（チーム全員に）'],
   spotExtra: ['間違い探し', '間違い探し：〇の上限＝正解数＋この数'], spotRadius: ['間違い探し', '間違い探し：正解判定の半径（画像の幅に対する割合）'],
   giftMul: ['R3', 'ゲーム内得点にかける倍率'], giftTurnSec: ['R3', '1手の制限時間（秒）'],
-  lineSec: ['おでこ整列', '制限時間の初期値（秒）'], lineWin: ['おでこ整列', '成功したチームのメンバー全員への得点（失敗は0点）'],
+  lineSec: ['おでこ整列', '制限時間の初期値（秒）'], lineHard: ['おでこ整列', '数字を難しくする（小数・分数・π・√・負の数など。OFF＝1〜100の整数）'], lineWin: ['おでこ整列', '成功したチームのメンバー全員への得点（失敗は0点）'],
   minorSec: ['少数決', '1問の制限時間（秒）'], minorRounds: ['少数決', 'ラウンド数'], minorSurvive: ['少数決', '1ラウンド生き残るごとの得点'], minorFinal: ['少数決', '最後まで生き残った人へのボーナス'],
   r4WrongZero: ['一発逆転', '不正解なら持ち点を0にする（OFF＝賭けた分だけ減る）'],
   showRank: ['表示', '参加者の結果画面に「現在◯位」を出す'], testMode: ['テスト', 'テストモード（参加者画面に「ログイン画面に戻る」ボタンを出す）'],
@@ -386,7 +384,7 @@ function giftCard(pid, g, n) {
 
 // ===== 本番：おでこ整列 =====
 const teamIds = () => Object.keys(S.teams || {}).sort((a, b) => +sid(a) - +sid(b));
-const teamNums = tid => Object.keys(S.teams?.[tid]?.members || {}).map(k => ({ k, n: S.line?.nums?.[k] })).filter(x => x.n != null).sort((a, b) => a.n - b.n);
+const teamNums = tid => Object.keys(S.teams?.[tid]?.members || {}).map(k => ({ k, n: S.line?.nums?.[k] })).filter(x => x.n != null).sort((a, b) => lineVal(a.n) - lineVal(b.n));
 const projBtns = kind => `${b('projwin', '🖥 投影画面を別ウィンドウで開く', `data-k="${kind}"`, 'main')} ${b('projhere', 'この画面で投影表示', `data-k="${kind}"`)}`;
 // 各チームの進行状況は state.lineRun.{tid} = { dealAt, startAt, endAt, open, hint }
 const lineRun = tid => S.state?.lineRun?.[tid] || {};
@@ -404,7 +402,7 @@ function pgLine() {
   const pick = `<div class="rowf" style="gap:8px">${ids.map(tid => { const [lb, c] = lineStatus(tid);
     return b('lineteam', `チーム${esc(sid(tid))}（${lb}）`, `data-t="${tid}"`, tid === cur ? 'main' : c === 'ok' || c === 'ng' ? 'on' : ''); }).join(' ') || '<span class="muted">チームがありません</span>'}</div>`;
   const T = cur ? `チーム${esc(sid(cur))}` : 'チーム';
-  return head('チーム戦・おでこ整列', 'チームごとに1チームずつ行います。スマホに1〜100の数字が出ます（チーム内で重複なし）。おでこに当てて、自分の数字は見ずに小さい順に並びます。<br>ヒントは投影画面に出ます。答え合わせはスマホを下ろすだけ。成功したチームの全員に得点が入ります。')
+  return head('チーム戦・おでこ整列', 'チームごとに1チームずつ行います。スマホに数字が出ます（チーム内で重複なし。「配点・設定」で、小数・分数・π・√ などの難しい数か、1〜100の整数かを選べます）。おでこに当てて、自分の数字は見ずに小さい順に並びます。<br>ヒントは投影画面に出ます。答え合わせはスマホを下ろすだけ。成功したチームの全員に得点が入ります。')
     + `<div class="steps">
       ${step(1, '参加者の画面を「おでこ整列」にする（ルールを表示）', '', phaseBtn('line'), st.phase === 'line' ? 'done' : 'now')}
       ${step(2, 'やるチームを選ぶ（投影画面にもこのチームが出ます）', pick + (cur ? `<div style="margin-top:8px">${b('linereset', `↺ チーム${esc(sid(cur))}をやり直す（数字・時間・ヒント・判定を消して最初から）`, '', 'warn')}</div>` : ''), projBtns('line'), cur ? 'done' : st.phase === 'line' ? 'now' : '')}
@@ -417,8 +415,8 @@ function pgLine() {
       ${step(cur ? 7 : 3, '全チームが終わったら採点して、スマホに結果を表示', `判定済み ${judged} / ${ids.length} チーム。成功チームの全員に +${fmtN(S.cfg.lineWin)} 点、失敗は 0 点。`, graded ? `<span class="ok">✓ 採点済み</span> ${b('gradeline', 'やり直す')}` : b('gradeline', '✅ 採点する', '', judged && judged === ids.length ? 'main big' : ''), graded ? 'done' : judged && judged === ids.length ? 'now' : '')}</div>`
     + box('リセット', `<p class="hint">リハーサルのあとなどに。全チームの数字・時間・ヒント・判定と、おでこ整列の得点をすべて消します。</p>${b('lineresetall', '↺ おでこ整列を全部リセット', '', 'warn')}`)
     + box('全チームの数字・ヒント・判定', ids.length ? `<div class="scroll"><table class="tbl"><tr><th>チーム</th><th>状態</th><th>正しい並び（小さい順）</th><th>ヒント</th></tr>
-      ${ids.map(tid => { const nums = teamNums(tid), hs = lineHints(nums.map(x => x.n)), h = lineRun(tid).hint || 0, [lb] = lineStatus(tid);
-        return `<tr class="${tid === cur ? 'sel' : ''}"><td>${tb(tid)}</td><td>${lb}</td><td>${nums.length ? nums.map(x => `<b style="font-size:18px">${x.n}</b> <span class="hint">${esc(name(x.k))}</span>`).join('　→　') : '<span class="muted">未配布</span>'}</td>
+      ${ids.map(tid => { const nums = teamNums(tid), hs = lineHints(nums.map(x => lineVal(x.n))), h = lineRun(tid).hint || 0, [lb] = lineStatus(tid);
+        return `<tr class="${tid === cur ? 'sel' : ''}"><td>${tb(tid)}</td><td>${lb}</td><td>${nums.length ? nums.map(x => `<b style="font-size:18px">${esc(lineShow(x.n))}</b> <span class="hint">${esc(name(x.k))}</span>`).join('　→　') : '<span class="muted">未配布</span>'}</td>
           <td class="hint">${hs.map((x, i) => `<div style="${i < h ? '' : 'opacity:.45'}">${i + 1}. ${esc(x.ja)}</div>`).join('')}</td></tr>`; }).join('')}</table></div>` : '<p class="muted">チームがありません</p>');
 }
 
@@ -520,7 +518,7 @@ function projLine() {
   if (!tid || !S.teams?.[tid]) return head0;
   const open = r.open && now < (r.endAt || 0);
   const clock = open ? `<div class="pclock" data-pclock="${r.endAt}"></div>` : r.startAt ? `<div class="pclock up">TIME UP</div>` : r.dealAt ? `<div class="pclock up">READY</div>` : '';
-  const hs = lineHints(teamNums(tid).map(x => x.n));
+  const hs = lineHints(teamNums(tid).map(x => lineVal(x.n)));
   return head0 + `<div class="pbigteam">TEAM <b>${esc(sid(tid))}</b></div>` + clock
     + `<div class="phints">${hint && hs.length ? hs.slice(0, hint).map((h, i) => `<div class="phint"><span>${i + 1}</span><div>${esc(h.en)}<small>${esc(h.ja)}　/　${esc(h.zh)}</small></div></div>`).join('') : '<div class="pnone">HINT —</div>'}</div>`;
 }
@@ -816,7 +814,7 @@ const ACT = {
     const tid = S.state?.lineTeam; if (!tid || !S.teams?.[tid]) return alert('先にチームを選んでください');
     const mem = Object.keys(S.teams[tid].members || {}); if (!mem.length) return alert('このチームにメンバーがいません');
     if (lineRun(tid).dealAt && !confirm(`チーム${sid(tid)}の数字を配り直しますか？`)) return;
-    const up = {}; for (const [k, n] of Object.entries(lineDeal(mem))) up[`nums/${k}`] = n;
+    const up = {}; for (const [k, n] of Object.entries(S.cfg.lineHard ? lineDealHard(mem) : lineDeal(mem))) up[`nums/${k}`] = n;
     up[`judge/${tid}`] = null; await db.update('line', up);
     await setState({ phase: 'line', [`lineRun/${tid}`]: { dealAt: db.now() + 5000, hint: 0 } });
   },

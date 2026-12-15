@@ -278,7 +278,15 @@ function viewLine() {
     <div class="fmsg">${t('lineCount')}</div><div class="fsub">${t('lineNoPeek')}</div>${testLink()}</div>`;
   const open = r.open && now < (r.endAt || 0);
   const foot = open ? cdBar(r.startAt, r.endAt, 'fcd') : r.startAt ? `<div class="fmsg">${t('lineCheck')}</div>` : `<div class="fwait">READY</div>`;
-  return `<div class="fore ${r.startAt && !open ? 'done' : ''}">${tm}<div class="fnum">${esc(String(n))}</div>${foot}${testLink()}</div>`;
+  return `<div class="fore ${r.startAt && !open ? 'done' : ''}">${tm}${foreNum(n)}${foot}${testLink()}</div>`;
+}
+// おでこの数字：整数はそのまま、難しいモードは {d:'22/7', v} → 分数は縦に、長いものは小さめに
+function foreNum(n) {
+  const d = typeof n === 'object' && n ? String(n.d) : String(n);
+  const m = d.match(/^(−?)(\d+)\/(\d+)$/);
+  if (m) return `<div class="fnum frac">${m[1] ? '<span class="fneg">−</span>' : ''}<span class="fr"><span>${m[2]}</span><span>${m[3]}</span></span></div>`;
+  const len = [...d].length, sz = len <= 2 ? '' : len === 3 ? 'l3' : len === 4 ? 'l4' : 'l5';
+  return `<div class="fnum ${sz}">${esc(d)}</div>`;
 }
 // 画面が消えないようにする（おでこ整列の間だけ）
 let wakeLock = null;

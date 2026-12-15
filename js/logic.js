@@ -13,7 +13,8 @@ export const CFG_DEFAULT = {
   spotRadius: 0.04,     // R2: 間違い探しの正解判定の半径（画像の幅に対する割合）
   giftMul: 1,           // R3: ゲーム内得点にかける倍率
   giftTurnSec: 60,      // R3: 1手の制限時間（秒）。時間切れはランダム
-  lineSec: 180,         // おでこ整列：制限時間の初期値（秒）
+  lineHard: true,       // おでこ整列：小数・分数・π・√ などの難しい数にする
+  lineSec: 300,         // おでこ整列：制限時間の初期値（秒）
   lineWin: 10,          // おでこ整列：成功したチームのメンバー全員への得点（失敗は0）
   minorSec: 20,         // 少数決：1問の制限時間（秒）
   minorRounds: 5,       // 少数決：ラウンド数
@@ -168,17 +169,59 @@ export function lineDeal(members, rnd = Math.random) {
   for (const k of members) out[k] = pool.splice(Math.floor(rnd() * pool.length), 1)[0];
   return out;
 }
-// ヒント3つ（弱い順）：奇数の人数 → 最大と最小の差 → 合計
+// 難しいモード：近い値どうしのグループから選ぶので、ぱっと見では大小が分かりにくい
+// [表示, 値]。表示は「22/7」なら分数、「√10」「π」「e²」などはそのまま大きく出す
+export const LINE_POOL = [
+  [['1/7', 1 / 7], ['0.14', 0.14], ['1/6', 1 / 6], ['0.17', 0.17], ['1/8', 0.125]],
+  [['1/3', 1 / 3], ['0.33', 0.33], ['1/π', 1 / Math.PI], ['π/10', Math.PI / 10], ['0.3', 0.3], ['0.34', 0.34]],
+  [['√2', Math.SQRT2], ['1.41', 1.41], ['7/5', 1.4], ['1.42', 1.42], ['3/2', 1.5], ['1.44', 1.44]],
+  [['√3', Math.sqrt(3)], ['1.7', 1.7], ['7/4', 1.75], ['1.73', 1.73], ['12/7', 12 / 7]],
+  [['e', Math.E], ['2.72', 2.72], ['19/7', 19 / 7], ['2.7', 2.7], ['√7', Math.sqrt(7)], ['8/3', 8 / 3], ['2.67', 2.67]],
+  [['π', Math.PI], ['3.14', 3.14], ['22/7', 22 / 7], ['√10', Math.sqrt(10)], ['3.15', 3.15], ['3.1', 3.1]],
+  [['2π', 2 * Math.PI], ['6.28', 6.28], ['√40', Math.sqrt(40)], ['19/3', 19 / 3], ['25/4', 6.25], ['6.3', 6.3]],
+  [['e²', Math.E ** 2], ['7.4', 7.4], ['22/3', 22 / 3], ['√55', Math.sqrt(55)], ['2³', 8], ['√63', Math.sqrt(63)], ['63/8', 7.875]],
+  [['−√2', -Math.SQRT2], ['−1.4', -1.4], ['−3/2', -1.5], ['−1.45', -1.45]],
+  [['−π', -Math.PI], ['−3', -3], ['−√10', -Math.sqrt(10)], ['−3.14', -3.14], ['−22/7', -22 / 7]],
+];
+export function lineDealHard(members, rnd = Math.random) {
+  const shuffle = a => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  const picks = [];
+  for (const g of shuffle(LINE_POOL)) {
+    if (picks.length >= members.length) break;
+    const take = Math.min(members.length - picks.length, 2 + Math.floor(rnd() * 2));   // 1グループから2〜3個
+    for (const [d, v] of shuffle(g)) {
+      if (picks.filter(p => p.grp === g).length >= take) break;
+      if (picks.every(p => Math.abs(p.v - v) > 1e-6)) picks.push({ d, v, grp: g });
+    }
+  }
+  const out = {}; shuffle(picks).slice(0, members.length).forEach((p, i) => { out[members[i]] = { d: p.d, v: p.v }; });
+  return out;
+}
+export const lineVal = x => (typeof x === 'object' && x ? Number(x.v) : Number(x));
+export const lineShow = x => (typeof x === 'object' && x ? String(x.d) : String(x));
+
+// ヒント3つ（弱い順）
 export function lineHints(nums) {
   const v = toArr(nums).map(Number);
   if (!v.length) return [];
-  const odd = v.filter(x => x % 2).length, diff = Math.max(...v) - Math.min(...v), tot = v.reduce((a, b) => a + b, 0);
-  const d10 = Math.floor(diff / 10) * 10, s10 = Math.floor(tot / 10) * 10;
+  const tot = v.reduce((a, b) => a + b, 0), diff = Math.max(...v) - Math.min(...v);
+  if (v.every(Number.isInteger)) {          // 整数モード：奇数の人数 → 最大と最小の差 → 合計
+    const odd = v.filter(x => x % 2).length, d10 = Math.floor(diff / 10) * 10, s10 = Math.floor(tot / 10) * 10;
+    return [
+      { ja: `奇数は ${odd} 人`, en: `${odd} ${odd === 1 ? 'person has' : 'people have'} an odd number`, zh: `奇数有 ${odd} 个` },
+      d10 ? { ja: `一番大きい数 − 一番小さい数 は ${d10} 以上`, en: `Largest − smallest ≥ ${d10}`, zh: `最大数 − 最小数 ≥ ${d10}` }
+        : { ja: '一番大きい数 − 一番小さい数 は 10 未満', en: 'Largest − smallest < 10', zh: '最大数 − 最小数 < 10' },
+      { ja: `全員の合計は ${s10} 以上`, en: `Sum of all numbers ≥ ${s10}`, zh: `所有数字之和 ≥ ${s10}` },
+    ];
+  }
+  // 難しいモード：ある整数より大きい人数 → 最大と最小の差 → 合計
+  const s = [...v].sort((a, b) => a - b), T = Math.round(s[Math.floor(s.length / 2)]), gt = v.filter(x => x > T).length;
+  const d1 = Math.floor(diff), s1 = Math.floor(tot);
   return [
-    { ja: `奇数は ${odd} 人`, en: `${odd} ${odd === 1 ? 'person has' : 'people have'} an odd number`, zh: `奇数有 ${odd} 个` },
-    d10 ? { ja: `一番大きい数 − 一番小さい数 は ${d10} 以上`, en: `Largest − smallest ≥ ${d10}`, zh: `最大数 − 最小数 ≥ ${d10}` }
-      : { ja: '一番大きい数 − 一番小さい数 は 10 未満', en: 'Largest − smallest < 10', zh: '最大数 − 最小数 < 10' },
-    { ja: `全員の合計は ${s10} 以上`, en: `Total of all numbers ≥ ${s10}`, zh: `所有数字之和 ≥ ${s10}` },
+    { ja: `${T} より大きい数は ${gt} 人`, en: `${gt} ${gt === 1 ? 'person has' : 'people have'} a number greater than ${T}`, zh: `大于 ${T} 的数有 ${gt} 个` },
+    d1 ? { ja: `一番大きい数 − 一番小さい数 は ${d1} 以上`, en: `Largest − smallest ≥ ${d1}`, zh: `最大数 − 最小数 ≥ ${d1}` }
+      : { ja: '一番大きい数 − 一番小さい数 は 1 未満', en: 'Largest − smallest < 1', zh: '最大数 − 最小数 < 1' },
+    { ja: `全員の合計は ${s1} 以上`, en: `Sum of all numbers ≥ ${s1}`, zh: `所有数字之和 ≥ ${s1}` },
   ];
 }
 
