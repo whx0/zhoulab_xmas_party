@@ -173,9 +173,9 @@ const R = {
     zh: ['最后一道○×题。先决定要押多少分，再作答。', '答对则增加下注的分数。', '答错则分数归零。'],
   },
   line: {
-    ja: ['スマホに数字が出ます（小数・分数・π・√ なども）。スマホをおでこに当てて、周りに見せてください。自分の数字は見てはいけません。', '数字を直接伝えるのは禁止（言う・書く・指で示す）。身振りやリアクションはすべてOK。', '制限時間内に、チームで数字の小さい順に1列に並びます。スクリーンのヒントも使えます。', '正しく並べたチームの全員に得点が入ります。'],
-    en: ['Your phone shows a number (it may be a decimal, a fraction, π, √…). Hold it to your forehead so others can see. Don’t look at your own number.', 'Never tell a number directly (saying, writing, or with fingers). Gestures and reactions are all OK.', 'Within the time limit, line up as a team from smallest to largest. Use the hints on the screen.', 'Everyone on a team that lines up correctly gets points.'],
-    zh: ['手机上会显示一个数（可能是小数、分数、π、√ 等）。把手机贴在额头上给别人看，不要看自己的数字。', '禁止直接告诉数字（说、写、用手指比）。手势和反应都可以。', '在限定时间内，全队按数字从小到大排成一列。可以参考大屏幕上的提示。', '排对的队伍全员得分。'],
+    ja: ['スマホに数字が出ます（小数・負の数・π なども）。スマホをおでこに当てて、周りに見せてください。自分の数字は見てはいけません。', '数字を直接伝えるのは禁止（言う・書く・指で示す）。身振りやリアクションはすべてOK。', '制限時間内に、チームで数字の小さい順に1列に並びます。スクリーンのヒントも使えます。', '正しく並べたチームの全員に得点が入ります。'],
+    en: ['Your phone shows a number (it may be a decimal, a negative number or π). Hold it to your forehead so others can see. Don’t look at your own number.', 'Never tell a number directly (saying, writing, or with fingers). Gestures and reactions are all OK.', 'Within the time limit, line up as a team from smallest to largest. Use the hints on the screen.', 'Everyone on a team that lines up correctly gets points.'],
+    zh: ['手机上会显示一个数（可能是小数、负数或 π）。把手机贴在额头上给别人看，不要看自己的数字。', '禁止直接告诉数字（说、写、用手指比）。手势和反应都可以。', '在限定时间内，全队按数字从小到大排成一列。可以参考大屏幕上的提示。', '排对的队伍全员得分。'],
   },
   minor: {
     ja: ['全員立って始めます。スマホの A・B から1つ選んで「決定」。', '選んだ人数が少なかった側だけが生き残ります。多かった側と、時間内に答えなかった人は脱落して座ります。', '同数、または全員が同じ側を選んだときは、誰も脱落せずに次のラウンドへ。', '全{n}ラウンド。生き残ったラウンドごとに得点、最後まで生き残るとボーナス。'],
