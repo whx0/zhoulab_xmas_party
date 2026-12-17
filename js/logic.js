@@ -203,7 +203,9 @@ export const LINE_GENRES = [
   { id: 'land', ja: '陸の生き物', en: 'Land animals', zh: '陆地动物', icon: '🐾', items: [['🐜', 'アリ', 'Ant', '蚂蚁'], ['🐛', 'イモムシ', 'Caterpillar', '毛毛虫'], ['🐿️', 'リス', 'Squirrel', '松鼠'], ['🐈', 'ネコ', 'Cat', '猫'], ['🐕', 'イヌ', 'Dog', '狗'], ['🐎', 'ウマ', 'Horse', '马'], ['🐘', 'ゾウ', 'Elephant', '大象']] },
   { id: 'sea', ja: '海の生き物', en: 'Sea creatures', zh: '海洋生物', icon: '🌊', items: [['🦠', 'プランクトン', 'Plankton', '浮游生物'], ['🦐', 'エビ', 'Shrimp', '虾'], ['🐠', '熱帯魚', 'Tropical fish', '热带鱼'], ['🐢', 'ウミガメ', 'Sea turtle', '海龟'], ['🐬', 'イルカ', 'Dolphin', '海豚'], ['🦈', 'サメ', 'Shark', '鲨鱼'], ['🐋', 'クジラ', 'Whale', '鲸']] },
   { id: 'ride', ja: '乗り物', en: 'Vehicles', zh: '交通工具', icon: '🚗', items: [['🛹', 'スケボー', 'Skateboard', '滑板'], ['🚲', '自転車', 'Bicycle', '自行车'], ['🏍️', 'バイク', 'Motorcycle', '摩托车'], ['🚗', '車', 'Car', '汽车'], ['🚌', 'バス', 'Bus', '公交车'], ['✈️', '飛行機', 'Airplane', '飞机'], ['🚢', '客船', 'Cruise ship', '游轮']] },
-  { id: 'fruit', ja: 'くだもの', en: 'Fruits', zh: '水果', icon: '🍎', items: [['🫐', 'ブルーベリー', 'Blueberry', '蓝莓'], ['🍒', 'さくらんぼ', 'Cherry', '樱桃'], ['🍓', 'いちご', 'Strawberry', '草莓'], ['🍎', 'りんご', 'Apple', '苹果'], ['🍌', 'バナナ', 'Banana', '香蕉'], ['🍉', 'スイカ', 'Watermelon', '西瓜']] },
+  { id: 'fruit', ja: 'くだもの', en: 'Fruits', zh: '水果', icon: '🍎', items: [['🫐', 'ブルーベリー', 'Blueberry', '蓝莓'], ['🍒', 'さくらんぼ', 'Cherry', '樱桃'], ['🍓', 'いちご', 'Strawberry', '草莓'], ['🥝', 'キウイ', 'Kiwi', '猕猴桃'], ['🍎', 'りんご', 'Apple', '苹果'], ['🍈', 'メロン', 'Melon', '甜瓜'], ['🍉', 'スイカ', 'Watermelon', '西瓜']] },
+  // 数字（小数・負の数・π か 1〜100 の整数。「配点・設定」で切り替え）
+  { id: 'num', ja: '数字', en: 'Numbers', zh: '数字', icon: '🔢', items: null },
 ];
 export const lineGenre = id => LINE_GENRES.find(g => g.id === id);
 // ジャンルの中から人数分を選ぶ（v＝そのジャンルの中での大きさの順位）

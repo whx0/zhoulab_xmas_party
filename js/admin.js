@@ -180,7 +180,7 @@ const CFG_LABEL = {
   teamSize: ['チーム', 'チームの定員'], teamRankPts: ['チーム戦', 'チーム順位ごとの得点（1位から、カンマ区切り）'], pickCount: ['NASA', '選ぶ道具の数'], nasaPer: ['NASA', '正解の道具を1個当てるごとの得点（チーム全員に）'],
   spotExtra: ['間違い探し', '間違い探し：〇の上限＝正解数＋この数'], spotRadius: ['間違い探し', '間違い探し：正解判定の半径（画像の幅に対する割合）'],
   giftMul: ['R3', 'ゲーム内得点にかける倍率'], giftTurnSec: ['R3', '1手の制限時間（秒）'],
-  lineSec: ['おでこ整列', '制限時間の初期値（秒）'], lineEmoji: ['おでこ整列', '数字の代わりに絵文字を実物の大きさ順に並べる（チームごとに1ジャンル：文房具・陸の生き物・海の生き物・乗り物・くだもの。ONならこちらが優先）'], lineHard: ['おでこ整列', '数字を難しくする（小数・負の数・π を混ぜる。OFF＝1〜100の整数）'], lineWin: ['おでこ整列', '成功したチームのメンバー全員への得点（失敗は0点）'],
+  lineSec: ['おでこ整列', '制限時間の初期値（秒）'], lineEmoji: ['おでこ整列', 'ジャンル制にする（チームごとに1ジャンル：文房具・陸の生き物・海の生き物・乗り物・くだもの・数字。OFF＝全チーム数字）'], lineHard: ['おでこ整列', '「数字」のとき、小数・負の数・π を混ぜる（OFF＝1〜100の整数）'], lineWin: ['おでこ整列', '成功したチームのメンバー全員への得点（失敗は0点）'],
   minorSec: ['少数決', '1問の制限時間（秒）'], minorRounds: ['少数決', 'ラウンド数'], minorSurvive: ['少数決', '1ラウンド生き残るごとの得点'], minorFinal: ['少数決', '最後まで生き残った人へのボーナス'],
   r4WrongZero: ['一発逆転', '不正解なら持ち点を0にする（OFF＝賭けた分だけ減る）'],
   showRank: ['表示', '参加者の結果画面に「現在◯位」を出す'], testMode: ['テスト', 'テストモード（参加者画面に「ログイン画面に戻る」ボタンを出す）'],
@@ -398,12 +398,12 @@ function giftCard(pid, g, n) {
 // ===== 本番：おでこ整列 =====
 const teamIds = () => Object.keys(S.teams || {}).sort((a, b) => +sid(a) - +sid(b));
 const teamNums = tid => Object.keys(S.teams?.[tid]?.members || {}).map(k => ({ k, n: S.line?.nums?.[k] })).filter(x => x.n != null).sort((a, b) => lineVal(a.n) - lineVal(b.n));
-const teamGenre = tid => { const n = teamNums(tid)[0]?.n; return isEmojiNum(n) ? lineGenre(n.g) : null; };
+const teamGenre = tid => { const n = teamNums(tid)[0]?.n; return n == null ? null : isEmojiNum(n) ? lineGenre(n.g) : S.cfg.lineEmoji ? lineGenre('num') : null; };
 function pickGenre(tid) {
   if (L.lineGenre) return L.lineGenre;
   const used = new Set(teamIds().filter(t => t !== tid).map(t => teamGenre(t)?.id).filter(Boolean));
   const size = Object.keys(S.teams?.[tid]?.members || {}).length;
-  const ok = LINE_GENRES.filter(g => g.items.length >= size), free = ok.filter(g => !used.has(g.id)), pool = free.length ? free : ok.length ? ok : LINE_GENRES;
+  const ok = LINE_GENRES.filter(g => !g.items || g.items.length >= size), free = ok.filter(g => !used.has(g.id)), pool = free.length ? free : ok.length ? ok : LINE_GENRES;
   return pool[Math.floor(Math.random() * pool.length)].id;
 }
 const teamHints = tid => { const ns = teamNums(tid); return ns.length && isEmojiNum(ns[0].n) ? lineHintsEmoji(ns.map(x => x.n)) : lineHints(ns.map(x => lineVal(x.n))); };
@@ -921,7 +921,7 @@ const ACT = {
     const tid = S.state?.lineTeam; if (!tid || !S.teams?.[tid]) return alert('先にチームを選んでください');
     const mem = Object.keys(S.teams[tid].members || {}); if (!mem.length) return alert('このチームにメンバーがいません');
     if (lineRun(tid).dealAt && !confirm(`チーム${sid(tid)}の数字を配り直しますか？`)) return;
-    const up = {}; for (const [k, n] of Object.entries(S.cfg.lineEmoji ? lineDealEmoji(mem, pickGenre(tid)) : S.cfg.lineHard ? lineDealHard(mem) : lineDeal(mem))) up[`nums/${k}`] = n;
+    const up = {}; for (const [k, n] of Object.entries((g => g && g !== 'num' ? lineDealEmoji(mem, g) : S.cfg.lineHard ? lineDealHard(mem) : lineDeal(mem))(S.cfg.lineEmoji ? pickGenre(tid) : null))) up[`nums/${k}`] = n;
     up[`judge/${tid}`] = null; await db.update('line', up);
     await setState({ phase: 'line', [`lineRun/${tid}`]: { dealAt: db.now() + 5000, hint: 0 } });
   },
