@@ -196,29 +196,34 @@ export function lineDealHard(members, rnd = Math.random) {
   const out = {}; shuffle(picks).slice(0, members.length).forEach((p, i) => { out[members[i]] = { d: p.d, v: p.v }; });
   return out;
 }
-// 絵文字モード：実物の大きさ順（あいまいな組み合わせは入れていない）。live＝生き物
-export const LINE_EMOJI = [
-  ['🦠', '微生物', 'Microbe', '微生物', 1], ['🐜', 'アリ', 'Ant', '蚂蚁', 1], ['🐝', 'ハチ', 'Bee', '蜜蜂', 1], ['📎', 'クリップ', 'Paper clip', '回形针', 0],
-  ['🐭', 'ネズミ', 'Mouse', '老鼠', 1], ['✏️', '鉛筆', 'Pencil', '铅笔', 0], ['📏', '定規', 'Ruler', '尺子', 0], ['🐈', 'ネコ', 'Cat', '猫', 1],
-  ['🐕', 'イヌ', 'Dog', '狗', 1], ['🚲', '自転車', 'Bicycle', '自行车', 0], ['🐄', 'ウシ', 'Cow', '牛', 1], ['🚗', '車', 'Car', '汽车', 0],
-  ['🐘', 'ゾウ', 'Elephant', '大象', 1], ['🚌', 'バス', 'Bus', '公交车', 0], ['🐋', 'クジラ', 'Whale', '鲸', 1], ['✈️', '飛行機', 'Airplane', '飞机', 0],
-  ['🗼', 'タワー', 'Tower', '塔', 0], ['🏔️', '山', 'Mountain', '山', 0], ['🌍', '地球', 'Earth', '地球', 0], ['☀️', '太陽', 'Sun', '太阳', 0],
+// 絵文字モード：ジャンルごとに、実物の大きさ順（同じくらいの大きさで迷うものは入れていない）
+// [絵文字, 日本語, 英語, 中国語]
+export const LINE_GENRES = [
+  { id: 'stat', ja: '文房具', en: 'Stationery', zh: '文具', icon: '✏️', items: [['📌', '画びょう', 'Pushpin', '图钉'], ['📎', 'クリップ', 'Paper clip', '回形针'], ['🖍️', 'クレヨン', 'Crayon', '蜡笔'], ['✏️', '鉛筆', 'Pencil', '铅笔'], ['📏', '定規', 'Ruler', '尺子'], ['💼', 'かばん', 'Briefcase', '公文包'], ['🗄️', '書類棚', 'File cabinet', '文件柜']] },
+  { id: 'land', ja: '陸の生き物', en: 'Land animals', zh: '陆地动物', icon: '🐾', items: [['🐜', 'アリ', 'Ant', '蚂蚁'], ['🐛', 'イモムシ', 'Caterpillar', '毛毛虫'], ['🐿️', 'リス', 'Squirrel', '松鼠'], ['🐈', 'ネコ', 'Cat', '猫'], ['🐕', 'イヌ', 'Dog', '狗'], ['🐎', 'ウマ', 'Horse', '马'], ['🐘', 'ゾウ', 'Elephant', '大象']] },
+  { id: 'sea', ja: '海の生き物', en: 'Sea creatures', zh: '海洋生物', icon: '🌊', items: [['🦠', 'プランクトン', 'Plankton', '浮游生物'], ['🦐', 'エビ', 'Shrimp', '虾'], ['🐠', '熱帯魚', 'Tropical fish', '热带鱼'], ['🐢', 'ウミガメ', 'Sea turtle', '海龟'], ['🐬', 'イルカ', 'Dolphin', '海豚'], ['🦈', 'サメ', 'Shark', '鲨鱼'], ['🐋', 'クジラ', 'Whale', '鲸']] },
+  { id: 'ride', ja: '乗り物', en: 'Vehicles', zh: '交通工具', icon: '🚗', items: [['🛹', 'スケボー', 'Skateboard', '滑板'], ['🚲', '自転車', 'Bicycle', '自行车'], ['🏍️', 'バイク', 'Motorcycle', '摩托车'], ['🚗', '車', 'Car', '汽车'], ['🚌', 'バス', 'Bus', '公交车'], ['✈️', '飛行機', 'Airplane', '飞机'], ['🚢', '客船', 'Cruise ship', '游轮']] },
+  { id: 'fruit', ja: 'くだもの', en: 'Fruits', zh: '水果', icon: '🍎', items: [['🫐', 'ブルーベリー', 'Blueberry', '蓝莓'], ['🍒', 'さくらんぼ', 'Cherry', '樱桃'], ['🍓', 'いちご', 'Strawberry', '草莓'], ['🍎', 'りんご', 'Apple', '苹果'], ['🍌', 'バナナ', 'Banana', '香蕉'], ['🍉', 'スイカ', 'Watermelon', '西瓜']] },
 ];
-const BIKE = LINE_EMOJI.findIndex(x => x[0] === '🚲');
-export function lineDealEmoji(members, rnd = Math.random) {
-  const idx = LINE_EMOJI.map((_, i) => i);
+export const lineGenre = id => LINE_GENRES.find(g => g.id === id);
+// ジャンルの中から人数分を選ぶ（v＝そのジャンルの中での大きさの順位）
+export function lineDealEmoji(members, gid, rnd = Math.random) {
+  const g = lineGenre(gid) || LINE_GENRES[0];
+  const idx = g.items.map((_, i) => i);
   for (let i = idx.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [idx[i], idx[j]] = [idx[j], idx[i]]; }
-  const out = {}; members.forEach((k, i) => { const v = idx[i % idx.length], x = LINE_EMOJI[v]; out[k] = { e: x[0], ja: x[1], en: x[2], zh: x[3], v }; });
+  const out = {}; members.forEach((k, i) => { const v = idx[i % idx.length], x = g.items[v]; out[k] = { e: x[0], ja: x[1], en: x[2], zh: x[3], v, g: g.id }; });
   return out;
 }
-// 絵文字のヒント：生き物の数 → 自転車より大きいものの数 → 一番小さいもの
-export function lineHintsEmoji(vals) {
-  const v = toArr(vals).map(Number); if (!v.length) return [];
-  const live = v.filter(i => LINE_EMOJI[i]?.[4]).length, big = v.filter(i => i > BIKE).length, sm = LINE_EMOJI[Math.min(...v)];
+// 絵文字のヒント：ジャンルの真ん中のものより大きい人数 → 一番大きいもの → 一番小さいもの
+export function lineHintsEmoji(items) {
+  const xs = toArr(items).filter(Boolean); if (!xs.length) return [];
+  const g = lineGenre(xs[0].g) || LINE_GENRES[0], v = xs.map(x => +x.v);
+  const mid = g.items[Math.floor(g.items.length / 2)], mi = Math.floor(g.items.length / 2), gt = v.filter(i => i > mi).length;
+  const mx = g.items[Math.max(...v)], mn = g.items[Math.min(...v)];
   return [
-    { ja: `生き物は ${live} 人`, en: `${live} ${live === 1 ? 'person has' : 'people have'} a living thing`, zh: `生物有 ${live} 个` },
-    { ja: `自転車🚲より大きいものは ${big} 人`, en: `${big} ${big === 1 ? 'thing is' : 'things are'} bigger than a bicycle🚲`, zh: `比自行车🚲大的有 ${big} 个` },
-    { ja: `一番小さいのは ${sm[0]}`, en: `The smallest is ${sm[0]}`, zh: `最小的是 ${sm[0]}` },
+    { ja: `${mid[0]}${mid[1]} より大きいものは ${gt} 人`, en: `${gt} ${gt === 1 ? 'thing is' : 'things are'} bigger than ${mid[0]} ${mid[2]}`, zh: `比${mid[0]}${mid[3]}大的有 ${gt} 个` },
+    { ja: `一番大きいのは ${mx[0]}`, en: `The biggest is ${mx[0]}`, zh: `最大的是 ${mx[0]}` },
+    { ja: `一番小さいのは ${mn[0]}`, en: `The smallest is ${mn[0]}`, zh: `最小的是 ${mn[0]}` },
   ];
 }
 export const isEmojiNum = x => typeof x === 'object' && x && 'e' in x;

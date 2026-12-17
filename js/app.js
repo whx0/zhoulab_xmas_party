@@ -1,6 +1,6 @@
 // 参加者画面
 import { db, TS, MOCK, auth } from './db.js';
-import { CFG_DEFAULT, toArr, sum, other, remaining, ranking, giftSet, giftPick, giftAuto } from './logic.js';
+import { CFG_DEFAULT, toArr, sum, other, remaining, ranking, giftSet, giftPick, giftAuto, lineGenre } from './logic.js';
 import { esc, patch, fmtSec, fmtN, sid, ukey, tkey, ICON, wreathHTML, ornamentHTML, BG_HTML } from './ui.js';
 import { LANGS, TITLE_DEFAULT, t as tr, rules as rl } from './i18n.js';
 
@@ -285,7 +285,8 @@ function viewLine() {
   if (!u.team) return h + rtop('line') + bottom(waiting('NO TEAM', t('noTeam')));
   const r = st.lineRun?.[u.team] || {}, mine = st.lineTeam === u.team;
   if (!r.dealAt || n == null) return h + (mine ? `<div class="alive">${ICON.users}${t('lineYourTurn')}</div>` : '') + rtop('line') + bottom(waiting(mine ? 'YOUR TURN' : 'WAITING', mine ? t('lineReady') : t('lineWaitTeam')));
-  const tm = `<div class="fteam">TEAM ${esc(sid(u.team))}</div>`;
+  const g = n && typeof n === 'object' && n.g ? lineGenre(n.g) : null;
+  const tm = `<div class="fteam">TEAM ${esc(sid(u.team))}${g ? `<span class="fgenre">${g.icon} ${esc(g.en)} · ${esc(g.ja)}</span>` : ''}</div>`;
   if (now < r.dealAt) return `<div class="fore count">${tm}<div class="fc" data-cd="${r.dealAt}"></div>
     <div class="fmsg">${t('lineCount')}</div><div class="fsub">${t('lineNoPeek')}</div>${testLink()}</div>`;
   const open = r.open && now < (r.endAt || 0);

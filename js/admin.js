@@ -2,7 +2,7 @@
 import { db, TS, MOCK, auth } from './db.js';
 import { ADMIN_EMAILS } from './config.js';
 import { CFG_DEFAULT, toArr, sum, ranking, gradeNormal, gradeR4, rankPoints, toolScore, toolHits, spotCount,
-  other, remaining, giftNew, giftAuto, lineDeal, lineDealHard, lineDealEmoji, lineHintsEmoji, isEmojiNum, lineVal, lineShow, lineHints, minorJudge, minorScore } from './logic.js';
+  other, remaining, giftNew, giftAuto, lineDeal, lineDealHard, lineDealEmoji, lineHintsEmoji, LINE_GENRES, lineGenre, isEmojiNum, lineVal, lineShow, lineHints, minorJudge, minorScore } from './logic.js';
 import { RULE_KEYS, RULES_DEFAULT, TITLE_DEFAULT } from './i18n.js';
 import { esc, teamColor, CHOICE_COLORS, compressImage, patch, fmtSec, fmtN, sid, ukey, tkey, ICON } from './ui.js';
 
@@ -180,7 +180,7 @@ const CFG_LABEL = {
   teamSize: ['チーム', 'チームの定員'], teamRankPts: ['チーム戦', 'チーム順位ごとの得点（1位から、カンマ区切り）'], pickCount: ['NASA', '選ぶ道具の数'], nasaPer: ['NASA', '正解の道具を1個当てるごとの得点（チーム全員に）'],
   spotExtra: ['間違い探し', '間違い探し：〇の上限＝正解数＋この数'], spotRadius: ['間違い探し', '間違い探し：正解判定の半径（画像の幅に対する割合）'],
   giftMul: ['R3', 'ゲーム内得点にかける倍率'], giftTurnSec: ['R3', '1手の制限時間（秒）'],
-  lineSec: ['おでこ整列', '制限時間の初期値（秒）'], lineEmoji: ['おでこ整列', '数字の代わりに絵文字（動物・文房具など）を実物の大きさ順に並べる（ONならこちらが優先）'], lineHard: ['おでこ整列', '数字を難しくする（小数・負の数・π を混ぜる。OFF＝1〜100の整数）'], lineWin: ['おでこ整列', '成功したチームのメンバー全員への得点（失敗は0点）'],
+  lineSec: ['おでこ整列', '制限時間の初期値（秒）'], lineEmoji: ['おでこ整列', '数字の代わりに絵文字を実物の大きさ順に並べる（チームごとに1ジャンル：文房具・陸の生き物・海の生き物・乗り物・くだもの。ONならこちらが優先）'], lineHard: ['おでこ整列', '数字を難しくする（小数・負の数・π を混ぜる。OFF＝1〜100の整数）'], lineWin: ['おでこ整列', '成功したチームのメンバー全員への得点（失敗は0点）'],
   minorSec: ['少数決', '1問の制限時間（秒）'], minorRounds: ['少数決', 'ラウンド数'], minorSurvive: ['少数決', '1ラウンド生き残るごとの得点'], minorFinal: ['少数決', '最後まで生き残った人へのボーナス'],
   r4WrongZero: ['一発逆転', '不正解なら持ち点を0にする（OFF＝賭けた分だけ減る）'],
   showRank: ['表示', '参加者の結果画面に「現在◯位」を出す'], testMode: ['テスト', 'テストモード（参加者画面に「ログイン画面に戻る」ボタンを出す）'],
@@ -330,7 +330,7 @@ function pgTools() {
         <td class="hint">${toArr(tteam[r.tid]).map(i => (+tp[i] > 0 ? '✓' : '') + (assets[i]?.label || String(i + 1))).join('、')}</td><td class="r">+${fmtN(r.sc * per)}</td></tr>`).join('')}</table></div>
       <p class="hint">「チームで当てた数」と「個人の平均」を並べると、話し合いで良くなったかが分かります。</p>` : '<p class="muted">チームがありません</p>')
     + box('正解発表（投影画面）', `<p class="hint">投影画面で、まず正解の道具、次に各チームの回答（正解に金の枠）を見せます。</p>
-      <div class="rowf">${[[0, '隠す'], [1, '① 正解の道具を見せる'], [2, '② 各チームの回答も見せる']].map(([v, l]) => b('nasashow', l, `data-v="${v}"`, (st.nasaShow || 0) === v ? 'main' : '')).join(' ')}</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">${[[0, '隠す'], [1, '① 正解の道具を見せる'], [2, '② 各チームの回答も見せる']].map(([v, l]) => b('nasashow', l, `data-v="${v}"`, (st.nasaShow || 0) === v ? 'main' : '')).join(' ')}</div>
       <div style="margin-top:10px">${projBtns('nasa')}</div>`);
 }
 
@@ -398,7 +398,15 @@ function giftCard(pid, g, n) {
 // ===== 本番：おでこ整列 =====
 const teamIds = () => Object.keys(S.teams || {}).sort((a, b) => +sid(a) - +sid(b));
 const teamNums = tid => Object.keys(S.teams?.[tid]?.members || {}).map(k => ({ k, n: S.line?.nums?.[k] })).filter(x => x.n != null).sort((a, b) => lineVal(a.n) - lineVal(b.n));
-const teamHints = tid => { const ns = teamNums(tid); return ns.length && isEmojiNum(ns[0].n) ? lineHintsEmoji(ns.map(x => x.n.v)) : lineHints(ns.map(x => lineVal(x.n))); };
+const teamGenre = tid => { const n = teamNums(tid)[0]?.n; return isEmojiNum(n) ? lineGenre(n.g) : null; };
+function pickGenre(tid) {
+  if (L.lineGenre) return L.lineGenre;
+  const used = new Set(teamIds().filter(t => t !== tid).map(t => teamGenre(t)?.id).filter(Boolean));
+  const size = Object.keys(S.teams?.[tid]?.members || {}).length;
+  const ok = LINE_GENRES.filter(g => g.items.length >= size), free = ok.filter(g => !used.has(g.id)), pool = free.length ? free : ok.length ? ok : LINE_GENRES;
+  return pool[Math.floor(Math.random() * pool.length)].id;
+}
+const teamHints = tid => { const ns = teamNums(tid); return ns.length && isEmojiNum(ns[0].n) ? lineHintsEmoji(ns.map(x => x.n)) : lineHints(ns.map(x => lineVal(x.n))); };
 const projBtns = kind => `${b('projwin', '🖥 投影画面を別ウィンドウで開く', `data-k="${kind}"`, 'main')} ${b('projhere', 'この画面で投影表示', `data-k="${kind}"`)}`;
 // 各チームの進行状況は state.lineRun.{tid} = { dealAt, startAt, endAt, open, hint }
 const lineRun = tid => S.state?.lineRun?.[tid] || {};
@@ -421,7 +429,7 @@ function pgLine() {
       ${step(1, '参加者の画面を「おでこ整列」にする（ルールを表示）', '', phaseBtn('line'), st.phase === 'line' ? 'done' : 'now')}
       ${step(2, 'やるチームを選ぶ（投影画面にもこのチームが出ます）', pick + (cur ? `<div style="margin-top:8px">${b('linereset', `↺ チーム${esc(sid(cur))}をやり直す（数字・時間・ヒント・判定を消して最初から）`, '', 'warn')}</div>` : ''), projBtns('line'), cur ? 'done' : st.phase === 'line' ? 'now' : '')}
       ${cur ? `
-      ${step(3, `${T}に数字を配る`, '選んだチームのスマホに「おでこに当てて！」と5秒数えてから数字が出ます。ほかのチームのスマホには出ません。', dealt && !r.startAt ? `<span class="ok">✓ 配布済み</span> ${b('linedeal', '配り直す')}` : !dealt ? b('linedeal', '🎲 数字を配る', '', 'main big') : '', dealt ? 'done' : 'now')}
+      ${step(3, `${T}に${S.cfg.lineEmoji ? '絵文字' : '数字'}を配る`, (S.cfg.lineEmoji ? `ジャンル <select id="linegenre">${[['', '🎲 ランダム（まだ使っていないジャンルから）'], ...LINE_GENRES.map(g => [g.id, `${g.icon} ${g.ja}`])].map(([v, l]) => `<option value="${v}" ${(L.lineGenre ?? '') === v ? 'selected' : ''}>${l}</option>`).join('')}</select>${teamGenre(cur) ? `　いま：${teamGenre(cur).icon} ${teamGenre(cur).ja}` : ''}<br>` : '') + '選んだチームのスマホに「おでこに当てて！」と5秒数えてから出ます。ほかのチームのスマホには出ません。', dealt && !r.startAt ? `<span class="ok">✓ 配布済み</span> ${b('linedeal', '配り直す')}` : !dealt ? b('linedeal', '🎲 数字を配る', '', 'main big') : '', dealt ? 'done' : 'now')}
       ${step(4, `${T}のスタート`, `時間 <input id="linemin" class="s" type="number" step="0.5" value="${L.lineMin ?? S.cfg.lineSec / 60}" data-keep> 分${open ? `<br>🟢 進行中 残り ${timer(r.endAt)} 秒` : ended ? '<br>終了しました' : ''}`,
         open ? b('lineend', '⏹ 完了（ここで締める）', '', 'warn') : dealt && !r.startAt ? b('linego', '▶ スタート', '', 'main big') : ended ? b('linego', 'もう一度スタート') : '', open ? 'now' : ended ? 'done' : dealt ? 'now' : '')}
       ${step(5, 'ヒントを1つずつ公開（投影画面に出ます）', `いま ${hint} / 3 個公開中`, [1, 2, 3].map(n => b('linehint', `ヒント${n}`, `data-n="${n}"`, hint >= n ? 'on' : n === hint + 1 ? 'main' : '')).join(' ') + (hint ? ' ' + b('linehint', '隠す', 'data-n="0"') : ''), open && hint < 3 ? 'now' : hint ? 'done' : '')}
@@ -571,7 +579,8 @@ function projLine() {
   const open = r.open && now < (r.endAt || 0);
   const clock = open ? `<div class="pclock" data-pclock="${r.endAt}"></div>` : r.startAt ? `<div class="pclock up">TIME UP</div>` : r.dealAt ? `<div class="pclock up">READY</div>` : '';
   const hs = teamHints(tid);
-  return head0 + `<div class="pbigteam">TEAM <b>${esc(sid(tid))}</b></div>` + clock
+  const gn = teamGenre(tid);
+  return head0 + `<div class="pbigteam">TEAM <b>${esc(sid(tid))}</b></div>` + (gn ? `<div class="pgenre">${gn.icon} ${esc(gn.en)}<small>${esc(gn.ja)} · ${esc(gn.zh)}</small></div>` : '') + clock
     + `<div class="phints">${hint && hs.length ? hs.slice(0, hint).map((h, i) => `<div class="phint"><span>${i + 1}</span><div>${esc(h.en)}<small>${esc(h.ja)}　/　${esc(h.zh)}</small></div></div>`).join('') : '<div class="pnone">HINT —</div>'}</div>`;
 }
 function projMinor() {
@@ -912,7 +921,7 @@ const ACT = {
     const tid = S.state?.lineTeam; if (!tid || !S.teams?.[tid]) return alert('先にチームを選んでください');
     const mem = Object.keys(S.teams[tid].members || {}); if (!mem.length) return alert('このチームにメンバーがいません');
     if (lineRun(tid).dealAt && !confirm(`チーム${sid(tid)}の数字を配り直しますか？`)) return;
-    const up = {}; for (const [k, n] of Object.entries(S.cfg.lineEmoji ? lineDealEmoji(mem) : S.cfg.lineHard ? lineDealHard(mem) : lineDeal(mem))) up[`nums/${k}`] = n;
+    const up = {}; for (const [k, n] of Object.entries(S.cfg.lineEmoji ? lineDealEmoji(mem, pickGenre(tid)) : S.cfg.lineHard ? lineDealHard(mem) : lineDeal(mem))) up[`nums/${k}`] = n;
     up[`judge/${tid}`] = null; await db.update('line', up);
     await setState({ phase: 'line', [`lineRun/${tid}`]: { dealAt: db.now() + 5000, hint: 0 } });
   },
@@ -1062,6 +1071,7 @@ app.addEventListener('click', e => {
 });
 app.addEventListener('input', e => {        // 入力中の時間は再描画で消えないように覚えておく
   if (e.target.id === 'teammin') L.teamMin = e.target.value;
+  if (e.target.id === 'linegenre') L.lineGenre = e.target.value;
   if (e.target.id === 'minorsec') L.minorSec = e.target.value;
   if (e.target.id === 'linemin') L.lineMin = e.target.value;
 });
@@ -1069,6 +1079,7 @@ app.addEventListener('change', e => {
   if (e.target.id === 'spotteam') { L.spotTeam = e.target.value; render(); }
   if (e.target.id === 'vfolder' || e.target.id === 'vfiles') loadVideos([...e.target.files]);
   if (e.target.dataset?.leader) db.set(`teams/${e.target.dataset.leader}/leader`, e.target.value || null);
+  if (e.target.id === 'linegenre') L.lineGenre = e.target.value;
   if (e.target.id === 'mnames') db.set('minor/showNames', e.target.checked);
 });
 
