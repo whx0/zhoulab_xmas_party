@@ -661,3 +661,5 @@ body.player .tile .nm { font-size: 10px; letter-spacing: .02em; }
 .vstage.isyt .vyt { display: block; } .vstage.isyt video { visibility: hidden; }
 .vstage .vbig { display: none; position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 2; padding: 16px 30px; border-radius: 999px; border: 2px solid #e3cc95; background: rgba(11, 31, 43, .85); color: #fff; font-size: 22px; font-weight: 700; cursor: pointer; }
 .vstage.blocked .vbig { display: block; }
+
+.vstage:fullscreen { left: 0 !important; top: 0 !important; width: 100vw !important; height: 100vh !important; border-radius: 0; }

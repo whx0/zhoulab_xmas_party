@@ -532,13 +532,15 @@ function syncVideo() {
   if (!VID.el) {
     VID.el = document.createElement('div'); VID.el.className = 'vstage';
     VID.el.innerHTML = `<div class="vbox"><video playsinline preload="auto"></video><div class="vyt"><div id="ytp"></div></div><button class="vbig" data-v="play">▶ クリックで再生</button></div>
-      <div class="vbar"><button class="vbtn" data-v="play">▶</button><button class="vbtn" data-v="re">⟲</button><div class="vtrack"><div class="vfill"></div></div><span class="vtime">0:00 / 0:00</span></div>`;
+      <div class="vbar"><button class="vbtn" data-v="play">▶</button><button class="vbtn" data-v="re">⟲</button><div class="vtrack"><div class="vfill"></div></div><span class="vtime">0:00 / 0:00</span><button class="vbtn" data-v="fs" title="全画面">⛶</button></div>`;
     document.body.appendChild(VID.el);
     const v = VID.el.querySelector('video');
     v.addEventListener('error', () => { VID.err = v.src.startsWith('blob:') ? 'この動画はブラウザで再生できない形式です（H.264 の mp4 に変換してください。iPhone の HEVC/.mov は再生できないことがあります）' : `動画を読み込めません：${S.secret?.qlist?.[S.state?.qid]?.video || ''}（URL・ファイル名を確認してください）`; render(); });
+    v.addEventListener('loadedmetadata', () => { VID.aspect = v.videoWidth && v.videoHeight ? v.videoWidth / v.videoHeight : 16 / 9; syncVideo(); });
     v.addEventListener('playing', () => { setBlocked(false); if (VID.err) { VID.err = null; render(); } });
     VID.el.addEventListener('click', e => {
       const t = e.target.closest('[data-v]'), P = vplayer();
+      if (t?.dataset.v === 'fs') { document.fullscreenElement ? document.exitFullscreen() : VID.el.requestFullscreen?.().catch(() => {}); return; }
       if (t?.dataset.v === 're') { P.seek(0); P.play(); setBlocked(false); }
       else if (t?.dataset.v === 'play' || e.target === v) { P.paused() ? P.play() : P.pause(); setBlocked(false); }
       else if (e.target.closest('.vtrack')) { const r = e.target.closest('.vtrack').getBoundingClientRect(); P.seek((e.clientX - r.left) / r.width * P.d()); }
@@ -553,11 +555,13 @@ function syncVideo() {
   }
   const v = VID.el.querySelector('video');
   if (!src) { VID.el.style.display = 'none'; if (!v.paused) v.pause(); VID.yt?.pauseVideo?.(); return; }
-  const r = slot.getBoundingClientRect();
-  Object.assign(VID.el.style, { display: 'flex', left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px' });
+  // 動画の縦横比に合わせて枠を小さくし、黒い帯が出ないように中央に置く
+  const r = slot.getBoundingClientRect(), BAR = 46, asp = src.kind === 'yt' ? 16 / 9 : (VID.aspect || 16 / 9);
+  const w = Math.min(r.width, (r.height - BAR) * asp), h = w / asp + BAR;
+  Object.assign(VID.el.style, { display: 'flex', left: r.left + (r.width - w) / 2 + 'px', top: r.top + (r.height - h) / 2 + 'px', width: w + 'px', height: h + 'px' });
   const key = qid + ':' + q.startAt + ':' + src.key;
   if (VID.key === key) return;
-  VID.key = key; VID.kind = src.kind; VID.err = null; setBlocked(false);
+  VID.key = key; VID.kind = src.kind; VID.err = null; VID.aspect = null; setBlocked(false);
   VID.el.classList.toggle('isyt', src.kind === 'yt');
   if (src.kind === 'yt') {                                   // YouTube
     v.pause(); v.removeAttribute('src');
