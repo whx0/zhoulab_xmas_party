@@ -663,3 +663,14 @@ body.player .tile .nm { font-size: 10px; letter-spacing: .02em; }
 .vstage.blocked .vbig { display: block; }
 
 .vstage:fullscreen { left: 0 !important; top: 0 !important; width: 100vw !important; height: 100vh !important; border-radius: 0; }
+
+/* 個人戦の投影：動画をできるだけ大きく */
+.proj.pquiz { padding: 1.2vh 1.5vw 1.2vh; }
+.proj.pquiz .pqhead { margin: 0 0 .6vh; }
+.proj.pquiz .pql { font-size: clamp(13px, 1.2vw, 18px); }
+.proj.pquiz .pql b { font-size: 1.4em; }
+.proj.pquiz .panswers { margin-top: .8vh; padding: .8vh 1vw; }
+.proj.pquiz .pac { font-size: 12px; margin-bottom: 4px; } .proj.pquiz .pac b { font-size: 20px; }
+.proj.pquiz .pchips { min-height: 0; max-height: 11vh; gap: 6px; }
+.proj.pquiz .pchip { font-size: clamp(13px, 1.1vw, 18px); padding: 4px 12px 4px 6px; }
+.proj.pquiz .pchip.first { font-size: clamp(15px, 1.3vw, 21px); }

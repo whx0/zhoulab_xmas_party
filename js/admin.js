@@ -496,17 +496,14 @@ function videoSrc(v) {
 }
 function projQuiz() {
   const st = S.state || {}, qid = st.qid, q = S.questions?.[qid], ql = S.secret?.qlist?.[qid] || {}, now = db.now();
-  const pick = `<label class="pfolder">🎬 PCの動画フォルダを選ぶ<input type="file" id="vfolder" webkitdirectory multiple hidden></label><label class="pfolder">ファイルを選ぶ<input type="file" id="vfiles" accept="video/*" multiple hidden></label>
-    <span class="pfn">${VID.files.size ? `動画 ${VID.files.size} 本` : ''}</span>`;
-  if (!q || ![0, 1, 4].includes(q.round)) return `<div class="ptop">${pick}</div><div class="ph"><div class="pe">QUIZ</div><div class="pt">Get <em>Ready</em></div></div>`;
+  if (!q || ![0, 1, 4].includes(q.round)) return `<div class="ph"><div class="pe">QUIZ</div><div class="pt">Get <em>Ready</em></div></div>`;
   const end = q.limit ? q.startAt + q.limit * 1000 : 0, open = q.open && (!end || now < end);
   const ans = Object.entries(S.answers || {}).sort((a, b) => (a[1].t || 0) - (b[1].t || 0));
   const hasVid = !!videoSrc(ql.video);
   const label = q.round === 0 ? 'PRACTICE' : q.round === 4 ? 'ALL OR NOTHING' : 'QUESTION';
-  const status = open ? (end ? `<span class="pqt" data-pclock="${end}"></span>` : '<span class="pqt">OPEN</span>') : '<span class="pqt up">TIME UP</span>';
   const chips = ans.map(([k, a], i) => `<span class="pchip ${i === 0 ? 'first' : ''} ${now - (a.t || 0) < 1500 ? 'new' : ''}">${i === 0 ? ICON.crown : ''}<b>${esc(sid(k))}</b>${esc(name(k))}</span>`).join('');
-  return `<div class="ptop">${pick}${VID.err ? `<span class="pwarn">${esc(VID.err)}</span>` : ''}</div>
-    <div class="pqhead"><span class="pql">${label} <b>${q.no}</b></span>${status}</div>
+  return `${VID.err ? `<div class="ptop"><span class="pwarn">${esc(VID.err)}</span></div>` : ''}
+    <div class="pqhead"><span class="pql">${label} <b>${q.no}</b></span>${open ? '' : '<span class="pql">TIME UP</span>'}</div>
     ${hasVid ? '<div id="vslot" class="vslot"></div>' : `<div class="pbig">Q<b>${q.no}</b></div>`}
     <div class="panswers"><div class="pac">ANSWERED <b>${ans.length}</b> / ${uids().length}</div><div class="pchips">${chips || '<span class="pnone">—</span>'}</div></div>`;
 }
