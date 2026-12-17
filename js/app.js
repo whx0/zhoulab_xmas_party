@@ -38,8 +38,9 @@ const testOn = () => MOCK || S.cfg.testMode;
 function syncSubs() {
   const st = S.state, u = U(), ph = st.phase;
   want('myPoints', me ? 'points/' + me : null);
-  want('allPoints', me && S.cfg.showRank && st.result ? 'points' : null);
-  want('ctime', me && S.cfg.showRank && st.result ? 'ctime' : null);
+  const fin = st.phase === 'end' && st.finalShow;
+  want('allPoints', me && ((S.cfg.showRank && st.result) || fin) ? 'points' : null);
+  want('ctime', me && ((S.cfg.showRank && st.result) || fin) ? 'ctime' : null);
   want('question', ph === 'quiz' && st.qid ? 'questions/' + st.qid : null);
   want('myAnswer', ph === 'quiz' && st.qid && me ? `answers/${st.qid}/${me}` : null);
   const rkey = ph === 'quiz' ? st.qid : ph === 'tools' ? 'r2tools' : ph === 'spot' ? 'r2spot' : ph === 'line' ? 'r2line' : ph === 'minor' ? 'r3minor' : null;
@@ -135,11 +136,21 @@ function viewEntry() {
 function viewHome() {
   const u = U(), end = S.state.phase === 'end';
   const chips = [u.team ? `<span class="chip">${ICON.users}TEAM ${esc(sid(u.team))}</span>` : '', u.pair ? `<span class="chip">${ICON.link}PAIR ${esc(sid(partnerOf(u.pair)))}</span>` : ''].join('');
+  if (end && S.state.finalShow && S.allPoints) return viewFinalRank();
   return hd(end ? 'Thank you' : t('welcome'), end ? 'See you <em>next year</em>' : `Hello, <em>${esc(u.name)}</em>`, end ? t('thanks') : t('idHint'))
     + (end ? '' : rtop('lobby'))
     + wreathHTML(`<div class="lbl">YOUR ID</div><div class="big xl">${esc(sid(me))}</div>`, { size: 200 })
     + (chips ? `<div class="chips">${chips}</div>` : '')
     + bottom(waiting(end ? 'MERRY CHRISTMAS' : 'WAITING FOR NEXT', end ? '' : t('waitNext')));
+}
+
+// ---- 最終順位（管理者が「スマホに表示」を押したとき） ----
+function viewFinalRank() {
+  const rk = ranking(S.users, S.allPoints || {}, S.ctime || {}), mi = rk.findIndex(r => r.id === me);
+  return hd('Final Result', 'Final <em>Ranking</em>', t('thanks'))
+    + (mi >= 0 ? wreathHTML(`<div class="lbl">YOUR RANK</div><div class="big xl">${mi + 1}</div><div class="lbl">${fmtN(rk[mi].total)} PTS</div>`, { size: 200 }) : '')
+    + `<div class="card lined"><ol class="frank">${rk.map((r, i) => `<li class="${r.id === me ? 'me' : ''} ${i < 3 ? 'top' : ''}"><span class="fr">${i === 0 ? ICON.crown : i + 1}</span><span class="pid">${esc(sid(r.id))}</span><span class="fnm">${esc(name(r.id))}</span><span class="fpt">${fmtN(r.total)}</span></li>`).join('')}</ol></div>`
+    + bottom(waiting('MERRY CHRISTMAS', ''));
 }
 
 // ---- タイマー（管理者が出したときに全員に表示） ----
@@ -241,13 +252,14 @@ function viewTeam() {
       <div class="or">or</div><div class="lbl">Join · ${t('joinTeam')}</div>
       <div class="inline"><div class="field">${ICON.users}<input id="jteam" inputmode="numeric" placeholder="No."></div><button class="btn" data-act="jointeam">Join</button></div></div>` + bottom('');
   // チーム結成後：見出しを消して「チーム結成！」とチーム番号を大きく
-  const mem = Object.keys(t0.members || {}).sort(), leader = t0.leader === me;
-  return `<div class="paired"><div class="okmark">${ICON.check}</div><div class="title">Team <em>ready!</em></div><div class="pok">${t('teamBig')}</div></div>`
+  const mem = Object.keys(t0.members || {}).sort(), leader = t0.leader === me, noLd = !t0.leader || !t0.members?.[t0.leader];
+  const tm = S.state.teamTimerEnd && S.state.teamTimerEnd > db.now() ? cdBar(S.state.teamTimerStart || S.state.teamTimerEnd - 180000, S.state.teamTimerEnd, 'stick') : '';
+  return tm + `<div class="paired"><div class="okmark">${ICON.check}</div><div class="title">Team <em>ready!</em></div><div class="pok">${t('teamBig')}</div></div>`
     + `<div class="card lined teambox"><div class="lbl">Team No.</div><div class="tno">${esc(sid(u.team))}</div>
-    <div class="myrole ${leader ? 'leader' : ''}">${leader ? ICON.crown : ICON.users}${leader ? t('youLeader') : t('youMember')}</div>
+    <div class="myrole ${leader ? 'leader' : ''}">${leader ? ICON.crown : ICON.users}${leader ? t('youLeader') : noLd ? t('leaderTBD') : t('youMember')}</div>
     <div class="lbl" style="color:var(--ink2);margin-top:12px">${mem.length} / ${S.cfg.teamSize} ${t('members')}</div>
     <ul class="mem">${mem.map(k => `<li class="${k === me ? 'me' : ''}">${t0.leader === k ? ICON.crown : ''}<span class="pid">${esc(sid(k))}</span>${esc(name(k))}</li>`).join('')}</ul>
-    ${leader ? `<div class="hint" style="color:var(--ink2);font-size:12px">${t('shareNo', { n: esc(sid(u.team)) })}</div>` : ''}
+    <div class="hint" style="color:var(--ink2);font-size:12px">${t('shareNo', { n: esc(sid(u.team)) })}</div>
     <button class="link" data-act="leaveteam" style="margin-top:6px">${t('leave')}</button></div>`
     + `<div style="margin-top:14px">${rtop('team', { n: S.cfg.teamSize })}</div>` + bottom(waiting('PLEASE WAIT', t('teamWait')));
 }
@@ -282,6 +294,7 @@ function viewLine() {
 }
 // おでこの数字：整数はそのまま、難しいモードは {d:'22/7', v} → 分数は縦に、長いものは小さめに
 function foreNum(n) {
+  if (n && typeof n === 'object' && n.e) return `<div class="fnum emo">${n.e}</div><div class="fname">${esc(n.en)} · ${esc(n.ja)} · ${esc(n.zh)}</div>`;
   const d = typeof n === 'object' && n ? String(n.d) : String(n);
   const m = d.match(/^(−?)(\d+)\/(\d+)$/);
   if (m) return `<div class="fnum frac">${m[1] ? '<span class="fneg">−</span>' : ''}<span class="fr"><span>${m[2]}</span><span>${m[3]}</span></span></div>`;
@@ -490,7 +503,7 @@ const ACT = {
   async mkteam() {
     const n = await db.txn('meta/teamCounter', c => (c || 0) + 1, true);
     const tid = 't' + n;
-    await db.set('teams/' + tid, { leader: me, members: { [me]: true } });
+    await db.set('teams/' + tid, { members: { [me]: true } });          // リーダーは幹事が決める
     await db.set(`users/${me}/team`, tid);
   },
   async jointeam() {
@@ -509,7 +522,7 @@ const ACT = {
       delete (cur.members || {})[me];
       const rest = Object.keys(cur.members || {}).sort();
       if (!rest.length) return null;
-      if (cur.leader === me) cur.leader = rest[0];
+      if (cur.leader === me) cur.leader = null;
       return cur;
     });
     await db.set(`users/${me}/team`, null);

@@ -47,9 +47,10 @@ const T = {
   teamPoints: { ja: 'チームの得点', en: 'Team points', zh: '团队得分' },
   // ---- チーム ----
   subTeam: { ja: 'チームを作る、または番号で参加', en: 'Create a team, or join with a team number', zh: '创建队伍，或输入队伍编号加入' },
-  createSub: { ja: 'チームを作る（リーダーになる）', en: 'Create a team (you become the leader)', zh: '创建队伍（成为队长）' },
+  createSub: { ja: 'チームを作る', en: 'Create a team', zh: '创建队伍' },
   joinTeam: { ja: '参加するチームの番号', en: 'Team number to join', zh: '要加入的队伍编号' },
   members: { ja: '人', en: 'members', zh: '人' },
+  leaderTBD: { ja: 'リーダーは幹事が決めます', en: 'The host will choose the leader', zh: '队长由主持人指定' },
   teamBig: { ja: 'チーム結成！', en: 'Your team is ready!', zh: '组队成功！' },
   youLeader: { ja: 'あなたはリーダーです', en: 'You are the leader', zh: '你是队长' },
   youMember: { ja: 'あなたはメンバーです', en: 'You are a member', zh: '你是队员' },
@@ -143,9 +144,9 @@ const R = {
     zh: ['题目会显示在大屏幕上。', '从A〜D中选一个并点击“确定”。每题只能答一次，不能更改。', '越快答对得分越高（{max}分 → 到时限时{min}分）。答错得0分。', '即使没有点“确定”，时间到时所选的答案也会自动提交。'],
   },
   team: {
-    ja: ['1人が「作成」を押すとチーム番号が表示されます（その人がリーダー）。', '他のメンバーはその番号を入力して参加します。定員は{n}人。', '日本人と留学生がそれぞれ2人以上になるようにしましょう。'],
-    en: ['One person presses Create to get a team number (they become the leader).', 'Others join by entering that number. Up to {n} members.', 'Try to include at least 2 Japanese and 2 international members.'],
-    zh: ['一人点击“创建”后会显示队伍编号（此人为队长）。', '其他成员输入该编号加入，每队最多{n}人。', '请让日本学生和留学生各至少2人。'],
+    ja: ['1人が「作成」を押すとチーム番号が表示されます。リーダーは幹事が決めます。', '他のメンバーはその番号を入力して参加します。定員は{n}人。', '日本人と留学生がそれぞれ2人以上になるようにしましょう。'],
+    en: ['One person presses Create to get a team number. The host will choose the leader.', 'Others join by entering that number. Up to {n} members.', 'Try to include at least 2 Japanese and 2 international members.'],
+    zh: ['一人点击“创建”后会显示队伍编号。队长由主持人指定。', '其他成员输入该编号加入，每队最多{n}人。', '请让日本学生和留学生各至少2人。'],
   },
   nasa: {
     ja: ['無人の大自然でサバイバル！持っていく道具を{n}個選びます。', 'まず1人で選び、そのあとチームで話し合ってリーダーが提出します。', 'サバイバル番組「ALONE」の上位者が実際に持っていった道具が正解。チームで当てた数に応じて、全員に得点が入ります。'],

@@ -13,6 +13,7 @@ export const CFG_DEFAULT = {
   spotRadius: 0.04,     // R2: 間違い探しの正解判定の半径（画像の幅に対する割合）
   giftMul: 1,           // R3: ゲーム内得点にかける倍率
   giftTurnSec: 60,      // R3: 1手の制限時間（秒）。時間切れはランダム
+  lineEmoji: true,      // おでこ整列：数字の代わりに、絵文字（動物・文房具など）を実物の大きさ順に並べる
   lineHard: true,       // おでこ整列：小数・負の数・π を混ぜた、比べにくい数にする
   lineSec: 180,         // おでこ整列：制限時間の初期値（秒）
   lineWin: 10,          // おでこ整列：成功したチームのメンバー全員への得点（失敗は0）
@@ -195,8 +196,34 @@ export function lineDealHard(members, rnd = Math.random) {
   const out = {}; shuffle(picks).slice(0, members.length).forEach((p, i) => { out[members[i]] = { d: p.d, v: p.v }; });
   return out;
 }
+// 絵文字モード：実物の大きさ順（あいまいな組み合わせは入れていない）。live＝生き物
+export const LINE_EMOJI = [
+  ['🦠', '微生物', 'Microbe', '微生物', 1], ['🐜', 'アリ', 'Ant', '蚂蚁', 1], ['🐝', 'ハチ', 'Bee', '蜜蜂', 1], ['📎', 'クリップ', 'Paper clip', '回形针', 0],
+  ['🐭', 'ネズミ', 'Mouse', '老鼠', 1], ['✏️', '鉛筆', 'Pencil', '铅笔', 0], ['📏', '定規', 'Ruler', '尺子', 0], ['🐈', 'ネコ', 'Cat', '猫', 1],
+  ['🐕', 'イヌ', 'Dog', '狗', 1], ['🚲', '自転車', 'Bicycle', '自行车', 0], ['🐄', 'ウシ', 'Cow', '牛', 1], ['🚗', '車', 'Car', '汽车', 0],
+  ['🐘', 'ゾウ', 'Elephant', '大象', 1], ['🚌', 'バス', 'Bus', '公交车', 0], ['🐋', 'クジラ', 'Whale', '鲸', 1], ['✈️', '飛行機', 'Airplane', '飞机', 0],
+  ['🗼', 'タワー', 'Tower', '塔', 0], ['🏔️', '山', 'Mountain', '山', 0], ['🌍', '地球', 'Earth', '地球', 0], ['☀️', '太陽', 'Sun', '太阳', 0],
+];
+const BIKE = LINE_EMOJI.findIndex(x => x[0] === '🚲');
+export function lineDealEmoji(members, rnd = Math.random) {
+  const idx = LINE_EMOJI.map((_, i) => i);
+  for (let i = idx.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [idx[i], idx[j]] = [idx[j], idx[i]]; }
+  const out = {}; members.forEach((k, i) => { const v = idx[i % idx.length], x = LINE_EMOJI[v]; out[k] = { e: x[0], ja: x[1], en: x[2], zh: x[3], v }; });
+  return out;
+}
+// 絵文字のヒント：生き物の数 → 自転車より大きいものの数 → 一番小さいもの
+export function lineHintsEmoji(vals) {
+  const v = toArr(vals).map(Number); if (!v.length) return [];
+  const live = v.filter(i => LINE_EMOJI[i]?.[4]).length, big = v.filter(i => i > BIKE).length, sm = LINE_EMOJI[Math.min(...v)];
+  return [
+    { ja: `生き物は ${live} 人`, en: `${live} ${live === 1 ? 'person has' : 'people have'} a living thing`, zh: `生物有 ${live} 个` },
+    { ja: `自転車🚲より大きいものは ${big} 人`, en: `${big} ${big === 1 ? 'thing is' : 'things are'} bigger than a bicycle🚲`, zh: `比自行车🚲大的有 ${big} 个` },
+    { ja: `一番小さいのは ${sm[0]}`, en: `The smallest is ${sm[0]}`, zh: `最小的是 ${sm[0]}` },
+  ];
+}
+export const isEmojiNum = x => typeof x === 'object' && x && 'e' in x;
 export const lineVal = x => (typeof x === 'object' && x ? Number(x.v) : Number(x));
-export const lineShow = x => (typeof x === 'object' && x ? String(x.d) : String(x));
+export const lineShow = x => (isEmojiNum(x) ? `${x.e} ${x.ja}` : typeof x === 'object' && x ? String(x.d) : String(x));
 
 // ヒント3つ（弱い順）
 export function lineHints(nums) {

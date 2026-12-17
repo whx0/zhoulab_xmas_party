@@ -2,7 +2,7 @@
 import { db, TS, MOCK, auth } from './db.js';
 import { ADMIN_EMAILS } from './config.js';
 import { CFG_DEFAULT, toArr, sum, ranking, gradeNormal, gradeR4, rankPoints, toolScore, toolHits, spotCount,
-  other, remaining, giftNew, giftAuto, lineDeal, lineDealHard, lineVal, lineShow, lineHints, minorJudge, minorScore } from './logic.js';
+  other, remaining, giftNew, giftAuto, lineDeal, lineDealHard, lineDealEmoji, lineHintsEmoji, isEmojiNum, lineVal, lineShow, lineHints, minorJudge, minorScore } from './logic.js';
 import { RULE_KEYS, RULES_DEFAULT, TITLE_DEFAULT } from './i18n.js';
 import { esc, teamColor, CHOICE_COLORS, compressImage, patch, fmtSec, fmtN, sid, ukey, tkey, ICON } from './ui.js';
 
@@ -180,7 +180,7 @@ const CFG_LABEL = {
   teamSize: ['チーム', 'チームの定員'], teamRankPts: ['チーム戦', 'チーム順位ごとの得点（1位から、カンマ区切り）'], pickCount: ['NASA', '選ぶ道具の数'], nasaPer: ['NASA', '正解の道具を1個当てるごとの得点（チーム全員に）'],
   spotExtra: ['間違い探し', '間違い探し：〇の上限＝正解数＋この数'], spotRadius: ['間違い探し', '間違い探し：正解判定の半径（画像の幅に対する割合）'],
   giftMul: ['R3', 'ゲーム内得点にかける倍率'], giftTurnSec: ['R3', '1手の制限時間（秒）'],
-  lineSec: ['おでこ整列', '制限時間の初期値（秒）'], lineHard: ['おでこ整列', '数字を難しくする（小数・負の数・π を混ぜる。OFF＝1〜100の整数）'], lineWin: ['おでこ整列', '成功したチームのメンバー全員への得点（失敗は0点）'],
+  lineSec: ['おでこ整列', '制限時間の初期値（秒）'], lineEmoji: ['おでこ整列', '数字の代わりに絵文字（動物・文房具など）を実物の大きさ順に並べる（ONならこちらが優先）'], lineHard: ['おでこ整列', '数字を難しくする（小数・負の数・π を混ぜる。OFF＝1〜100の整数）'], lineWin: ['おでこ整列', '成功したチームのメンバー全員への得点（失敗は0点）'],
   minorSec: ['少数決', '1問の制限時間（秒）'], minorRounds: ['少数決', 'ラウンド数'], minorSurvive: ['少数決', '1ラウンド生き残るごとの得点'], minorFinal: ['少数決', '最後まで生き残った人へのボーナス'],
   r4WrongZero: ['一発逆転', '不正解なら持ち点を0にする（OFF＝賭けた分だけ減る）'],
   showRank: ['表示', '参加者の結果画面に「現在◯位」を出す'], testMode: ['テスト', 'テストモード（参加者画面に「ログイン画面に戻る」ボタンを出す）'],
@@ -275,16 +275,25 @@ function pgR4Items_unused() {   // 妨害アイテム（使わなくなった）
 
 // ===== 本番：チーム作り =====
 function pgTeam() {
-  const teams = S.teams || {}, us = users();
+  const teams = S.teams || {}, us = users(), st = S.state || {}, now = db.now();
   const noTeam = uids().filter(k => !us[k].team || !teams[us[k].team]);
-  return head('チーム作り', '参加者が自分でチームを作ります。1人が「Create」でチームを作ると番号が出るので、他の人はその番号を入力して参加します（作った人がリーダー）。<br>アナウンス例：「日本人と留学生が2人ずつ以上になるように」')
-    + `<div class="steps">${step(1, '参加者の画面を「チーム作り」にする', '', phaseBtn('team'), S.state?.phase === 'team' ? 'done' : 'now')}</div>`
-    + `<div class="kpis">${kpi('チーム数', Object.keys(teams).length)}${kpi('まだチームがない人', noTeam.length)}</div>`
+  const noLeader = Object.keys(teams).filter(t => !teams[t].leader || !teams[t].members?.[teams[t].leader]);
+  const tOn = st.teamTimerEnd && st.teamTimerEnd > now;
+  return head('チーム作り', '参加者が自分でチームを作ります。1人が「Create」でチームを作ると番号が出るので、他の人はその番号を入力して参加します。<br><b>リーダーは幹事が決めます</b>（下の表で選ぶ）。アナウンス例：「日本人と留学生が2人ずつ以上になるように」')
+    + `<div class="steps">${step(1, '参加者の画面を「チーム作り」にする', '', phaseBtn('team'), S.state?.phase === 'team' ? 'done' : 'now')}
+      ${step(2, 'タイマー（参加者のスマホと投影画面に出ます）', `時間 <input id="teammin" class="s" type="number" step="0.5" value="${L.teamMin ?? 3}" data-keep> 分${tOn ? `　🟢 残り ${timer(st.teamTimerEnd)} 秒` : ''}　${projBtns('team')}`,
+        tOn ? b('teamtimer', '⏹ 止める', 'data-v="0"', 'warn') : b('teamtimer', '▶ タイマー開始', 'data-v="1"', 'main'), tOn ? 'now' : '')}
+      ${step(3, 'チームごとにリーダーを決める', noLeader.length ? `リーダー未定：チーム${noLeader.map(sid).join('、')}` : '<span class="ok">全チーム決定済み</span>', '', noLeader.length ? 'now' : 'done')}</div>`
+    + `<div class="kpis">${kpi('チーム数', Object.keys(teams).length)}${kpi('まだチームがない人', noTeam.length)}${kpi('リーダー未定', noLeader.length)}</div>`
+    + box('チーム一覧・リーダーを決める', Object.keys(teams).length ? `<div class="scroll"><table class="tbl"><tr><th>チーム</th><th>人数</th><th>リーダー</th><th>メンバー</th></tr>
+      ${Object.entries(teams).sort((a, b) => +sid(a[0]) - +sid(b[0])).map(([tid, t]) => { const mem = Object.keys(t.members || {}).sort();
+        return `<tr><td>${tb(tid)}</td><td>${mem.length}</td><td><select data-leader="${tid}"><option value="">— 未定 —</option>${mem.map(k => `<option value="${k}" ${t.leader === k ? 'selected' : ''}>👑 ${esc(sid(k))} ${esc(name(k))}</option>`).join('')}</select></td>
+          <td>${mem.map(k => (t.leader === k ? '👑' : '') + who(k)).join('　')}</td></tr>`; }).join('')}</table></div>` : '<p class="muted">まだありません</p>')
     + box('チームの定員', `<div class="rowf">1チーム <input id="teamsize" class="s" type="number" min="1" value="${S.cfg.teamSize}" data-keep> 人まで ${b('teamsize', '変更', '', 'main')}
       <span class="hint">参加人数 ${uids().length} 人 → ${S.cfg.teamSize} 人ずつなら ${Math.ceil(uids().length / Math.max(1, S.cfg.teamSize))} チーム</span></div>`)
-    + box('チーム一覧', teamTable(teams)) + box('まだチームがない人', noTeam.length ? noTeam.map(who).join('　') : '<span class="ok">全員そろいました</span>')
+    + box('まだチームがない人', noTeam.length ? noTeam.map(who).join('　') : '<span class="ok">全員そろいました</span>')
     + box('手動で調整', `<div class="rowf">ID <input id="mt_u" class="s" data-keep> を チーム <input id="mt_t" class="s" data-keep> に ${b('mteam', '入れる', '', 'main')} ${b('mleader', 'リーダーにする')} ${b('unteam', 'チームから外す', '', 'warn')}</div>
-      <p class="hint">まだないチーム番号を入れると、その人がリーダーの新しいチームになります。</p>`);
+      <p class="hint">まだないチーム番号を入れると、新しいチームができます。</p>`);
 }
 const teamTable = teams => Object.keys(teams).length ? `<div class="scroll"><table class="tbl"><tr><th>チーム</th><th>人数</th><th>メンバー（👑＝リーダー）</th></tr>
   ${Object.entries(teams).sort((a, b) => +sid(a[0]) - +sid(b[0])).map(([tid, t]) => `<tr><td>${tb(tid)}</td><td>${Object.keys(t.members || {}).length}</td>
@@ -309,6 +318,7 @@ function pgTools() {
     return { tid, sc: tsc[tid], done: !!tteam[tid], avg: ss.length ? (ss.reduce((a, b) => a + b, 0) / ss.length).toFixed(1) : '—', n: ss.length, m: mem.length };
   }).sort((a, b) => b.sc - a.sc);
   return head('チーム戦・NASAゲーム', `①まず一人ずつ${S.cfg.pickCount}個選ぶ → ②チームで話し合ってリーダーが提出 → ③採点（正解の道具を1個当てるごとに、チーム全員に +${fmtN(per)} 点）。`)
+    + (Object.keys(teams).some(t => !teams[t].leader) ? box('⚠ リーダーが決まっていないチームがあります', `<p>リーダーがいないとチームの回答を提出できません。 ${b('go', 'チーム作りへ', 'data-p="team"', 'main')}</p>`) : '')
     + (!ready ? box('⚠ 準備ができていません', `<p>道具の画像と正解を登録してください。 ${b('go', 'チーム戦の素材へ', 'data-p="mat"', 'main')}</p>`) : '')
     + `<div class="steps">
       ${step(1, '個人で選ぶ（スマホを道具選びの画面にして開始）', `時間 <input id="toolmin1" class="s" type="number" value="1" step="0.5" data-keep> 分　${s1 && open ? `🟢 受付中 残り ${timer(st.toolEndAt)} 秒` : ''}`, s1 && open ? b('toolstop', '今すぐ締め切る', '', 'warn') : b('toolstart', '▶ 個人選択を開始', 'data-s="solo"', 'main'), s1 ? (open ? 'now' : 'done') : s2 || graded ? 'done' : 'now')}
@@ -318,7 +328,10 @@ function pgTools() {
     + box('結果（発表用）', rows.length ? `<div class="scroll"><table class="tbl"><tr><th>チーム</th><th>当てた数</th><th>メンバー個人の平均</th><th>選んだ道具（✓＝正解）</th><th style="text-align:right">加点（1人あたり）</th></tr>
       ${rows.map(r => `<tr><td>${tb(r.tid)}</td><td class="r">${r.done ? `<b>${r.sc}</b> / ${S.cfg.pickCount}` : '未提出'}</td><td>${r.avg}（${r.n}/${r.m}人）</td>
         <td class="hint">${toArr(tteam[r.tid]).map(i => (+tp[i] > 0 ? '✓' : '') + (assets[i]?.label || String(i + 1))).join('、')}</td><td class="r">+${fmtN(r.sc * per)}</td></tr>`).join('')}</table></div>
-      <p class="hint">「チームで当てた数」と「個人の平均」を並べると、話し合いで良くなったかが分かります。</p>` : '<p class="muted">チームがありません</p>');
+      <p class="hint">「チームで当てた数」と「個人の平均」を並べると、話し合いで良くなったかが分かります。</p>` : '<p class="muted">チームがありません</p>')
+    + box('正解発表（投影画面）', `<p class="hint">投影画面で、まず正解の道具、次に各チームの回答（正解に金の枠）を見せます。</p>
+      <div class="rowf">${[[0, '隠す'], [1, '① 正解の道具を見せる'], [2, '② 各チームの回答も見せる']].map(([v, l]) => b('nasashow', l, `data-v="${v}"`, (st.nasaShow || 0) === v ? 'main' : '')).join(' ')}</div>
+      <div style="margin-top:10px">${projBtns('nasa')}</div>`);
 }
 
 // ===== 本番：R2 間違い探し =====
@@ -385,6 +398,7 @@ function giftCard(pid, g, n) {
 // ===== 本番：おでこ整列 =====
 const teamIds = () => Object.keys(S.teams || {}).sort((a, b) => +sid(a) - +sid(b));
 const teamNums = tid => Object.keys(S.teams?.[tid]?.members || {}).map(k => ({ k, n: S.line?.nums?.[k] })).filter(x => x.n != null).sort((a, b) => lineVal(a.n) - lineVal(b.n));
+const teamHints = tid => { const ns = teamNums(tid); return ns.length && isEmojiNum(ns[0].n) ? lineHintsEmoji(ns.map(x => x.n.v)) : lineHints(ns.map(x => lineVal(x.n))); };
 const projBtns = kind => `${b('projwin', '🖥 投影画面を別ウィンドウで開く', `data-k="${kind}"`, 'main')} ${b('projhere', 'この画面で投影表示', `data-k="${kind}"`)}`;
 // 各チームの進行状況は state.lineRun.{tid} = { dealAt, startAt, endAt, open, hint }
 const lineRun = tid => S.state?.lineRun?.[tid] || {};
@@ -402,7 +416,7 @@ function pgLine() {
   const pick = `<div class="rowf" style="gap:8px">${ids.map(tid => { const [lb, c] = lineStatus(tid);
     return b('lineteam', `チーム${esc(sid(tid))}（${lb}）`, `data-t="${tid}"`, tid === cur ? 'main' : c === 'ok' || c === 'ng' ? 'on' : ''); }).join(' ') || '<span class="muted">チームがありません</span>'}</div>`;
   const T = cur ? `チーム${esc(sid(cur))}` : 'チーム';
-  return head('チーム戦・おでこ整列', 'チームごとに1チームずつ行います。スマホに数字が出ます（チーム内で重複なし。「配点・設定」で、小数・負の数・π を混ぜた比べにくい数か、1〜100の整数かを選べます）。おでこに当てて、自分の数字は見ずに小さい順に並びます。<br>ヒントは投影画面に出ます。答え合わせはスマホを下ろすだけ。成功したチームの全員に得点が入ります。')
+  return head('チーム戦・おでこ整列', 'チームごとに1チームずつ行います。スマホに数字か絵文字が出ます（チーム内で重複なし。「配点・設定」で、絵文字（実物の大きさ順）／小数・負の数・π を混ぜた数／1〜100の整数 を選べます）。おでこに当てて、自分の数字は見ずに小さい順に並びます。<br>ヒントは投影画面に出ます。答え合わせはスマホを下ろすだけ。成功したチームの全員に得点が入ります。')
     + `<div class="steps">
       ${step(1, '参加者の画面を「おでこ整列」にする（ルールを表示）', '', phaseBtn('line'), st.phase === 'line' ? 'done' : 'now')}
       ${step(2, 'やるチームを選ぶ（投影画面にもこのチームが出ます）', pick + (cur ? `<div style="margin-top:8px">${b('linereset', `↺ チーム${esc(sid(cur))}をやり直す（数字・時間・ヒント・判定を消して最初から）`, '', 'warn')}</div>` : ''), projBtns('line'), cur ? 'done' : st.phase === 'line' ? 'now' : '')}
@@ -415,7 +429,7 @@ function pgLine() {
       ${step(cur ? 7 : 3, '全チームが終わったら採点して、スマホに結果を表示', `判定済み ${judged} / ${ids.length} チーム。成功チームの全員に +${fmtN(S.cfg.lineWin)} 点、失敗は 0 点。`, graded ? `<span class="ok">✓ 採点済み</span> ${b('gradeline', 'やり直す')}` : b('gradeline', '✅ 採点する', '', judged && judged === ids.length ? 'main big' : ''), graded ? 'done' : judged && judged === ids.length ? 'now' : '')}</div>`
     + box('リセット', `<p class="hint">リハーサルのあとなどに。全チームの数字・時間・ヒント・判定と、おでこ整列の得点をすべて消します。</p>${b('lineresetall', '↺ おでこ整列を全部リセット', '', 'warn')}`)
     + box('全チームの数字・ヒント・判定', ids.length ? `<div class="scroll"><table class="tbl"><tr><th>チーム</th><th>状態</th><th>正しい並び（小さい順）</th><th>ヒント</th></tr>
-      ${ids.map(tid => { const nums = teamNums(tid), hs = lineHints(nums.map(x => lineVal(x.n))), h = lineRun(tid).hint || 0, [lb] = lineStatus(tid);
+      ${ids.map(tid => { const nums = teamNums(tid), hs = teamHints(tid), h = lineRun(tid).hint || 0, [lb] = lineStatus(tid);
         return `<tr class="${tid === cur ? 'sel' : ''}"><td>${tb(tid)}</td><td>${lb}</td><td>${nums.length ? nums.map(x => `<b style="font-size:18px">${esc(lineShow(x.n))}</b> <span class="hint">${esc(name(x.k))}</span>`).join('　→　') : '<span class="muted">未配布</span>'}</td>
           <td class="hint">${hs.map((x, i) => `<div style="${i < h ? '' : 'opacity:.45'}">${i + 1}. ${esc(x.ja)}</div>`).join('')}</td></tr>`; }).join('')}</table></div>` : '<p class="muted">チームがありません</p>');
 }
@@ -456,7 +470,7 @@ function pgMinor() {
 // ===== 投影画面（プロジェクター用） =====
 function projView() {
   const kind = L.proj, close = PROJ ? '' : `<button class="pclose" data-act="projclose">✕ 閉じる</button>`;
-  return `<div class="proj ${kind === 'quiz' ? 'pquiz' : ''}">${close}${kind === 'line' ? projLine() : kind === 'quiz' ? projQuiz() : kind === 'timer' ? projTimer() : projMinor()}</div>`;
+  return `<div class="proj ${kind === 'quiz' ? 'pquiz' : ''}">${close}${kind === 'line' ? projLine() : kind === 'quiz' ? projQuiz() : kind === 'timer' ? projTimer() : kind === 'team' ? projTeam() : kind === 'nasa' ? projNasa() : kind === 'final' ? projFinal() : projMinor()}</div>`;
 }
 const mmss = ms => { const s2 = Math.max(0, Math.ceil(ms / 1000)); return `${Math.floor(s2 / 60)}:${String(s2 % 60).padStart(2, '0')}`; };
 // ---- 個人戦の投影：動画（任意）＋回答した人 ----
@@ -512,6 +526,36 @@ function loadVideos(list) {
   VID.key = null; render();
 }
 
+// ---- チーム作りの投影：タイマーとリーダー ----
+function projTeam() {
+  const st = S.state || {}, teams = S.teams || {}, now = db.now(), ids = Object.keys(teams).sort((a, b) => +sid(a) - +sid(b));
+  const clock = st.teamTimerEnd ? (st.teamTimerEnd > now ? `<div class="pclock" data-pclock="${st.teamTimerEnd}"></div>` : `<div class="pclock up">TIME UP</div>`) : '';
+  return `<div class="ph"><div class="pe">TEAM BUILDING</div><div class="pt">Make a <em>Team</em></div><div class="ps">チーム作り · 組队</div></div>${clock}
+    <div class="pteams">${ids.map(tid => { const t = teams[tid], mem = Object.keys(t.members || {}).sort(), ld = t.leader && t.members?.[t.leader] ? t.leader : null;
+      return `<div class="pteam"><div class="pn">TEAM <b>${esc(sid(tid))}</b><span class="pcnt2">${mem.length} / ${S.cfg.teamSize}</span></div>
+        <div class="pleader">${ld ? `${ICON.crown}<span>${esc(sid(ld))}</span>${esc(name(ld))}` : '<i>Leader —</i>'}</div>
+        <div class="pmem">${mem.filter(k => k !== ld).map(k => `<span>${esc(sid(k))} ${esc(name(k))}</span>`).join('')}</div></div>`; }).join('')}</div>`;
+}
+// ---- NASAゲームの正解発表 ----
+function projNasa() {
+  const st = S.state || {}, show = st.nasaShow || 0, assets = S.toolAssets || [], tp = toArr(S.secret?.toolPts), tteam = S.tools?.team || {};
+  const head0 = `<div class="ph"><div class="pe">TEAM GAME · NASA</div><div class="pt">The <em>Answer</em></div><div class="ps">正解発表 · 公布答案</div></div>`;
+  if (!show) return head0;
+  const ok = assets.map((a, i) => i).filter(i => +tp[i] > 0);
+  const item = (i, cls = '') => `<div class="pitem ${cls}"><img src="${assets[i]?.data || ''}" alt=""><span>${esc(assets[i]?.label || String(i + 1))}</span></div>`;
+  const hits = teamToolScores(), ids = Object.keys(S.teams || {}).sort((a, b) => +sid(a) - +sid(b));
+  return head0 + `<div class="pok"><div class="plab">CORRECT ITEMS · 正解の道具</div><div class="pitems">${ok.map(i => item(i, 'ok')).join('')}</div></div>`
+    + (show >= 2 ? `<div class="pnasa">${ids.map(tid => `<div class="pnrow"><div class="pn">TEAM <b>${esc(sid(tid))}</b><div class="phit"><b>${tteam[tid] ? hits[tid] : '—'}</b> / ${S.cfg.pickCount}</div></div>
+      <div class="pitems sm">${toArr(tteam[tid]).map(i => item(i, +tp[i] > 0 ? 'ok' : 'ng')).join('') || '<span class="pnone">—</span>'}</div></div>`).join('')}</div>` : '');
+}
+// ---- 最終順位の投影（下から1人ずつ発表） ----
+function projFinal() {
+  const rk = ranking(users(), points(), S.ctime), n = rk.length, rev = Math.min(S.state?.finalReveal || 0, n);
+  const row = (r, i) => { const shown = i >= n - rev;
+    return `<div class="prk ${i < 3 ? 'top top' + (i + 1) : ''} ${shown ? '' : 'hid'}"><span class="prn">${i === 0 && shown ? ICON.crown : ''}${i + 1}</span>${shown ? `<span class="prid">${esc(sid(r.id))}</span><span class="prnm">${esc(name(r.id))}</span><span class="prpt">${fmtN(r.total)}</span>` : '<span class="prnm">? ? ?</span>'}</div>`; };
+  return `<div class="ph"><div class="pe">FINAL RESULT</div><div class="pt">Final <em>Ranking</em></div><div class="ps">最終順位 · 最终排名</div></div>
+    <div class="pranks">${rk.map(row).join('')}</div>`;
+}
 // ---- タイマーの投影（文字なし、時間だけ大きく） ----
 function projTimer() {
   const tm = S.timer || {}, remain = tRemain(tm), end = tm.dur && remain <= 0;
@@ -526,7 +570,7 @@ function projLine() {
   if (!tid || !S.teams?.[tid]) return head0;
   const open = r.open && now < (r.endAt || 0);
   const clock = open ? `<div class="pclock" data-pclock="${r.endAt}"></div>` : r.startAt ? `<div class="pclock up">TIME UP</div>` : r.dealAt ? `<div class="pclock up">READY</div>` : '';
-  const hs = lineHints(teamNums(tid).map(x => lineVal(x.n)));
+  const hs = teamHints(tid);
   return head0 + `<div class="pbigteam">TEAM <b>${esc(sid(tid))}</b></div>` + clock
     + `<div class="phints">${hint && hs.length ? hs.slice(0, hint).map((h, i) => `<div class="phint"><span>${i + 1}</span><div>${esc(h.en)}<small>${esc(h.ja)}　/　${esc(h.zh)}</small></div></div>`).join('') : '<div class="pnone">HINT —</div>'}</div>`;
 }
@@ -545,8 +589,13 @@ function projMinor() {
 // ===== 本番：結果発表 =====
 function pgFinal() {
   const rk = ranking(users(), points(), S.ctime), n = rk.length;
-  return head('結果発表', '最終順位です（参加者のスマホには出ません）。同点のときは「正解した問題の合計回答時間」が短い方が上。')
-    + `<div class="steps">${step(1, '参加者の画面を「終了」にする', '', phaseBtn('end'), S.state?.phase === 'end' ? 'done' : '')}</div>`
+  const st = S.state || {}, rev = Math.min(st.finalReveal || 0, n);
+  return head('結果発表', '最終順位です。同点のときは「正解した問題の合計回答時間」が短い方が上。')
+    + `<div class="steps">${step(1, '参加者の画面を「終了」にする', '', phaseBtn('end'), st.phase === 'end' ? 'done' : '')}
+      ${step(2, '投影画面で発表（下の順位から1人ずつ）', `いま ${rev} / ${n} 人を発表済み　${projBtns('final')}`,
+        `${b('finrev', '▶ 次の1人', 'data-v="1"', 'main')} ${b('finrev', '4位まで一気に', 'data-v="top3"')} ${b('finrev', '全員', 'data-v="all"')} ${b('finrev', '隠す', 'data-v="0"')}`, rev < n ? 'now' : 'done')}
+      ${step(3, '参加者のスマホにも最終順位を出す', st.finalShow ? '<span class="ok">表示中</span>（「終了」画面に全員の順位が出ます）' : '「終了」画面に、全員の順位と自分の順位が出ます。',
+        b('finshow', st.finalShow ? '隠す' : '📱 スマホに表示', '', st.finalShow ? '' : 'main'), st.finalShow ? 'done' : '')}</div>`
     + box('最終順位', rankTable(rk, n));
 }
 const rankTable = (rk, n) => `<div class="scroll"><table class="tbl"><tr><th>順位</th><th>参加者</th><th>チーム</th><th style="text-align:right">合計</th><th>内訳</th></tr>
@@ -586,6 +635,8 @@ function pgPeople() {
         <td class="r">${fmtN(total(k))}</td>
         <td style="text-align:right">${us[k].uid ? b('unbind', '端末の付け替えを許可', `data-u="${k}"`) : '<span class="hint">付け替え待ち</span>'} ${b('deluser', '削除', `data-u="${k}"`, 'warn')}</td></tr>`).join('')}</table></div>
       <p class="hint">参加者がスマホを変えたいときは「端末の付け替えを許可」を押してから、新しい端末で「IDで復帰」をしてもらいます。</p>`)
+    + (S.cfg.testMode || botIds().length ? box(`🤖 テスト用 bot（いま ${botIds().length} 人）`, `<p class="hint">チームがないと進めないゲームを試すために、bot を作ります。bot は定員ごとにチームに入り、先頭の bot がリーダーになります（あとで「チーム作り」で変更可）。bot は回答しません。<br>テストモードを OFF にして保存するときにも、削除するか聞きます。</p>
+      ${b('botadd', '🤖 bot を30人追加（チームも作る）', '', 'main')} ${botIds().length ? b('botdel', 'bot を全部削除', '', 'warn') : ''}`) : '')
     + box('チーム', teamTable(S.teams || {}) + `<div class="rowf" style="margin-top:10px">ID <input id="mt_u" class="s" data-keep> を チーム <input id="mt_t" class="s" data-keep> に ${b('mteam', '入れる', '', 'main')} ${b('mleader', 'リーダーにする')} ${b('unteam', 'チームから外す', '', 'warn')}</div>`);
 }
 
@@ -612,9 +663,38 @@ async function teamAdd(tid, k) {
   const n = +sid(tid); await db.txn('meta/teamCounter', c => Math.max(c || 0, n), true);
   await db.set(`users/${k}/team`, tid);
 }
+// ---- テスト用 bot ----
+const botIds = () => uids().filter(k => users()[k]?.bot);
+async function botAdd(n) {
+  const size = Math.max(1, S.cfg.teamSize), start = (await db.txn('meta/userCounter', c => (c || 0) + n, true)) - n;
+  const up = {}, ids = [];
+  for (let i = 1; i <= n; i++) { const k = ukey(String(start + i)); ids.push(k); up[`users/${k}`] = { name: `Bot${String(start + i).padStart(2, '0')}`, bot: true }; }
+  const nt = Math.ceil(n / size), t0 = (await db.txn('meta/teamCounter', c => (c || 0) + nt, true)) - nt;
+  for (let j = 0; j < nt; j++) {
+    const tid = 't' + (t0 + j + 1), mem = ids.slice(j * size, (j + 1) * size);
+    up[`teams/${tid}`] = { leader: mem[0], members: Object.fromEntries(mem.map(k => [k, true])), bot: true };
+    for (const k of mem) up[`users/${k}/team`] = tid;
+  }
+  await db.update('', up);
+}
+async function botDel() {
+  const bots = new Set(botIds()), up = {};
+  for (const k of bots) for (const p of ['users', 'points', 'ctime', 'presence']) up[`${p}/${k}`] = null;
+  for (const [tid, t] of Object.entries(S.teams || {})) {
+    const mem = Object.keys(t.members || {}), rest = mem.filter(k => !bots.has(k));
+    if (!rest.length) up[`teams/${tid}`] = null;
+    else if (rest.length < mem.length) { for (const k of mem) if (bots.has(k)) up[`teams/${tid}/members/${k}`] = null; if (bots.has(t.leader)) up[`teams/${tid}/leader`] = null; }
+  }
+  for (const k of bots) up[`line/nums/${k}`] = null;
+  await db.update('', up);
+  // ID の続きを、残っている人の最大に戻す
+  const maxU = Math.max(0, ...uids().filter(k => !bots.has(k)).map(k => +sid(k)));
+  const maxT = Math.max(0, ...Object.keys(S.teams || {}).filter(t => up[`teams/${t}`] !== null).map(t => +sid(t)));
+  await db.update('meta', { userCounter: maxU, teamCounter: maxT });
+}
 async function teamRemove(k) {
   const old = users()[k]?.team; if (!old) return;
-  await db.txn('teams/' + old, cur => { delete (cur.members || {})[k]; const rest = Object.keys(cur.members || {}).sort(); if (!rest.length) return null; if (cur.leader === k) cur.leader = rest[0]; return cur; });
+  await db.txn('teams/' + old, cur => { delete (cur.members || {})[k]; const rest = Object.keys(cur.members || {}).sort(); if (!rest.length) return null; if (cur.leader === k) cur.leader = null; return cur; });
   await db.set(`users/${k}/team`, null);
 }
 async function unpair(pid) {
@@ -722,6 +802,15 @@ const ACT = {
   itclear: () => confirm('アイテムの設定を消しますか？') && db.set('r4items', null),
 
   mteam: async () => { const k = ukey(val('mt_u')), t = tkey(val('mt_t')); if (!k || !users()[k] || !t) return alert('IDかチーム番号が正しくありません'); await teamAdd(t, k); },
+  teamtimer: el => { const n = db.now(); return setState(el.dataset.v === '1' ? { teamTimerStart: n, teamTimerEnd: n + (+val('teammin') || 3) * 60000 } : { teamTimerEnd: null }); },
+  nasashow: el => setState({ nasaShow: +el.dataset.v }),
+  finshow: () => setState({ finalShow: !S.state?.finalShow }),
+  finrev(el) {
+    const n = uids().length, cur = S.state?.finalReveal || 0, v = el.dataset.v;
+    return setState({ finalReveal: v === '1' ? Math.min(n, cur + 1) : v === 'top3' ? Math.max(cur, n - 3) : v === 'all' ? n : 0 });
+  },
+  botadd: () => botAdd(30),
+  botdel: () => confirm('bot を全部削除しますか？（bot だけのチームも消えます）') && botDel(),
   mleader: async () => { const k = ukey(val('mt_u')), t = users()[k]?.team; if (!t) return alert('その人はチームに入っていません'); await db.set(`teams/${t}/leader`, k); },
   teamsize: () => { const n = Math.round(+val('teamsize')); if (!(n >= 1)) return alert('1以上の数字を入れてください'); db.set('config/teamSize', n); },
   unteam: async () => { const k = ukey(val('mt_u')); if (k) await teamRemove(k); },
@@ -823,7 +912,7 @@ const ACT = {
     const tid = S.state?.lineTeam; if (!tid || !S.teams?.[tid]) return alert('先にチームを選んでください');
     const mem = Object.keys(S.teams[tid].members || {}); if (!mem.length) return alert('このチームにメンバーがいません');
     if (lineRun(tid).dealAt && !confirm(`チーム${sid(tid)}の数字を配り直しますか？`)) return;
-    const up = {}; for (const [k, n] of Object.entries(S.cfg.lineHard ? lineDealHard(mem) : lineDeal(mem))) up[`nums/${k}`] = n;
+    const up = {}; for (const [k, n] of Object.entries(S.cfg.lineEmoji ? lineDealEmoji(mem) : S.cfg.lineHard ? lineDealHard(mem) : lineDeal(mem))) up[`nums/${k}`] = n;
     up[`judge/${tid}`] = null; await db.update('line', up);
     await setState({ phase: 'line', [`lineRun/${tid}`]: { dealAt: db.now() + 5000, hint: 0 } });
   },
@@ -931,7 +1020,9 @@ const ACT = {
       out[k] = Array.isArray(CFG_DEFAULT[k]) ? v.split(/[,\s、]+/).filter(Boolean).map(Number) : Number(v);
       if (Array.isArray(out[k]) ? out[k].some(isNaN) : isNaN(out[k])) return alert('数字ではない値があります：' + (CFG_LABEL[k]?.[1] || k));
     }
-    await db.set('config', out); alert('保存しました');
+    await db.set('config', out);
+    if (S.cfg.testMode && !out.testMode && botIds().length && confirm(`テストモードをOFFにしました。bot ${botIds().length} 人も削除しますか？`)) await botDel();
+    alert('保存しました');
   },
   cfgdefault: () => confirm('配点・設定を初期値に戻しますか？') && db.set('config', CFG_DEFAULT),
   async backup() {
@@ -970,12 +1061,14 @@ app.addEventListener('click', e => {
   }
 });
 app.addEventListener('input', e => {        // 入力中の時間は再描画で消えないように覚えておく
+  if (e.target.id === 'teammin') L.teamMin = e.target.value;
   if (e.target.id === 'minorsec') L.minorSec = e.target.value;
   if (e.target.id === 'linemin') L.lineMin = e.target.value;
 });
 app.addEventListener('change', e => {
   if (e.target.id === 'spotteam') { L.spotTeam = e.target.value; render(); }
   if (e.target.id === 'vfolder' || e.target.id === 'vfiles') loadVideos([...e.target.files]);
+  if (e.target.dataset?.leader) db.set(`teams/${e.target.dataset.leader}/leader`, e.target.value || null);
   if (e.target.id === 'mnames') db.set('minor/showNames', e.target.checked);
 });
 
