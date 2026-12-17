@@ -679,3 +679,5 @@ body.player .tile .nm { font-size: 10px; letter-spacing: .02em; }
 .nowpts span { font-family: var(--jp); font-size: 12px; letter-spacing: .1em; opacity: .85; }
 .nowpts b { font-family: var(--num); font-weight: 600; font-size: 28px; color: var(--gold2); font-variant-numeric: lining-nums tabular-nums; }
 .nowpts small { font-size: 10px; letter-spacing: .2em; opacity: .8; }
+.proj .pitems.pgrid { display: grid; grid-template-columns: repeat(var(--cols), 150px); justify-content: center; gap: 14px; }
+.proj .pitems.pgrid .pitem { width: auto; }

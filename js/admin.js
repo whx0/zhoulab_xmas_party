@@ -598,7 +598,7 @@ function projNasa() {
   const ok = assets.map((a, i) => i).filter(i => +tp[i] > 0);
   const item = (i, cls = '') => `<div class="pitem ${cls}"><img src="${assets[i]?.data || ''}" alt=""><span>${esc(assets[i]?.label || String(i + 1))}</span></div>`;
   const hits = teamToolScores(), ids = Object.keys(S.teams || {}).sort((a, b) => +sid(a) - +sid(b));
-  return head0 + `<div class="pok"><div class="plab">CORRECT ITEMS · 正解の道具</div><div class="pitems">${ok.map(i => item(i, 'ok')).join('')}</div></div>`
+  return head0 + `<div class="pok"><div class="plab">CORRECT ITEMS · 正解の道具</div><div class="pitems pgrid" style="--cols:${Math.max(1, Math.ceil(ok.length / 2))}">${ok.map(i => item(i, 'ok')).join('')}</div></div>`
     + (show >= 2 ? `<div class="pnasa">${ids.map(tid => `<div class="pnrow"><div class="pn">TEAM <b>${esc(sid(tid))}</b><div class="phit"><b>${tteam[tid] ? hits[tid] : '—'}</b> / ${S.cfg.pickCount}</div></div>
       <div class="pitems sm">${toArr(tteam[tid]).map(i => item(i, +tp[i] > 0 ? 'ok' : 'ng')).join('') || '<span class="pnone">—</span>'}</div></div>`).join('')}</div>` : '');
 }
