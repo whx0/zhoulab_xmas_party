@@ -682,7 +682,7 @@ async function botAdd(n) {
   for (let j = 0; j < nt; j++) {
     const tid = 't' + (t0 + j + 1), mem = ids.slice(j * size, (j + 1) * size);
     up[`teams/${tid}`] = { leader: mem[0], members: Object.fromEntries(mem.map(k => [k, true])), bot: true };
-    for (const k of mem) up[`users/${k}/team`] = tid;
+    for (const k of mem) up[`users/${k}`].team = tid;     // 同じ更新の中で親と子のパスを両方書くと Firebase が拒否するので、ユーザーの中に入れる
   }
   await db.update('', up);
 }
@@ -1059,7 +1059,10 @@ const ACT = {
 
 app.addEventListener('click', e => {
   const el = e.target.closest('[data-act]');
-  if (el && ACT[el.dataset.act]) { ACT[el.dataset.act](el); return; }
+  if (el && ACT[el.dataset.act]) {           // 失敗したら黙らずに知らせる（Firebase に拒否されたときなど）
+    Promise.resolve().then(() => ACT[el.dataset.act](el)).catch(err => { console.error(err); alert('うまくいきませんでした：' + (err?.message || err)); });
+    return;
+  }
   const sp = e.target.closest('#aspot');
   if (sp) {
     const r = sp.getBoundingClientRect(), x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height;

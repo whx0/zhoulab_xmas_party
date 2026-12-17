@@ -88,6 +88,8 @@ if (!MOCK) {
     get: async p => { data = load(); return structuredClone(getP(data, p)); },
     set: async (p, v) => { data = load(); setP(p, v); commit(); },
     update: async (p, obj) => {
+      // 本物の Firebase と同じく、親と子のパスを同時に書く更新は拒否する（テストで気づけるように）
+      const ks = Object.keys(obj); for (const x of ks) for (const y of ks) if (x !== y && y.startsWith(x + '/')) throw new Error('update: overlapping paths ' + x + ' / ' + y);
       data = load();
       for (const [k, v] of Object.entries(obj)) setP(`${p}/${k}`, v);
       commit();
