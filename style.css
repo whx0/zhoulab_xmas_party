@@ -654,3 +654,10 @@ body.player .tile .nm { font-size: 10px; letter-spacing: .02em; }
 .meta.tmeta { background: rgba(14, 33, 54, .9); border: 1px solid rgba(214, 178, 106, .6); border-radius: 12px; padding: 8px 14px; align-items: center; }
 .meta.tmeta b { color: #fff; }
 .note2 { background: rgba(14, 33, 54, .85); border-radius: 10px; padding: 7px 12px; margin: 0 0 10px; }
+.vstage .vbox { position: relative; flex: 1; min-height: 0; display: flex; }
+.vstage .vbox video { flex: 1; }
+.vstage .vyt { display: none; position: absolute; inset: 0; }
+.vstage .vyt iframe, .vstage .vyt #ytp { width: 100%; height: 100%; border: 0; }
+.vstage.isyt .vyt { display: block; } .vstage.isyt video { visibility: hidden; }
+.vstage .vbig { display: none; position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 2; padding: 16px 30px; border-radius: 999px; border: 2px solid #e3cc95; background: rgba(11, 31, 43, .85); color: #fff; font-size: 22px; font-weight: 700; cursor: pointer; }
+.vstage.blocked .vbig { display: block; }

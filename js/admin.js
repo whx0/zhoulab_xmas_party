@@ -119,12 +119,14 @@ function pgQ() {
         <label>形式 <select id="f_type" data-keep><option value="abcd" ${e?.type === 'abcd' ? 'selected' : ''}>A〜D の4択</option><option value="ox" ${e?.type === 'ox' ? 'selected' : ''}>○×</option></select></label>
         <label>正解 <select id="f_cor" data-keep>${['A', 'B', 'C', 'D', 'O', 'X'].map(c => `<option value="${c}" ${e?.correct === c ? 'selected' : ''}>${lab(c)}</option>`).join('')}</select></label>
         <label>制限時間 <input id="f_limit" class="s" type="number" value="${e ? e.limit : S.cfg.limitSec}" data-keep> 秒</label>
-        <label>動画ファイル名（任意） <input id="f_video" value="${esc(e?.video || '')}" placeholder="例：aha1.mp4" style="width:12em" data-keep></label></div>
-      <p class="hint">動画ファイル名：動画の問題だけ入れます。投影画面で「動画フォルダを選ぶ」と、このファイル名の動画を出題と同時に再生します（動画はアップロードされず、その PC の中で再生）。空欄なら動画なし。</p>
+        <label>動画（任意） <input id="f_video" value="${esc(e?.video || '')}" placeholder="YouTube のリンク / 動画のURL / aha1.mp4" style="width:22em" data-keep></label></div>
+      <p class="hint">動画：動画の問題だけ入れます。空欄なら動画なし。出題と同時に投影画面で再生します。次のどれでもOK：<br>
+        ① <b>YouTube のリンク</b>（限定公開でOK。いちばん簡単）　② <b>動画ファイルのURL</b>（https://…mp4）<br>
+        ③ <b>ファイル名</b>（例 aha1.mp4）：GitHub のリポジトリの <code>videos</code> フォルダに置いた動画、または投影画面で「PCの動画フォルダを選ぶ」で選んだ動画を再生します。</p>
       <p class="hint">制限時間 0 ＝ 時間で締め切らない（締切ボタンで手動）。○×の問題は正解を ○ か × に。</p>
       <div class="rowf">${b('qsave', e ? '💾 変更を保存' : '＋ 追加する', '', 'main')}${e ? b('qcancel', 'キャンセル') : ''}</div>`)
     + box(`登録済み（${list.length}問）`, list.length ? `<div class="scroll"><table class="tbl"><tr><th>No.</th><th>タイトル</th><th>ラウンド</th><th>形式</th><th>正解</th><th>制限時間</th><th>状態</th><th></th></tr>
-      ${list.map(([k, x]) => `<tr><td>${x.no}</td><td><b>${esc(x.title || '')}</b>${x.video ? ` <span class="hint">🎬 ${esc(x.video)}</span>` : ''}</td><td>${RN[x.round]}</td><td>${x.type === 'ox' ? '○×' : 'A〜D'}</td><td><b>${lab(x.correct)}</b></td><td>${x.limit ? x.limit + '秒' : '手動'}</td>
+      ${list.map(([k, x]) => `<tr><td>${x.no}</td><td><b>${esc(x.title || '')}</b>${x.video ? ` <span class="hint">🎬 ${esc(x.video.length > 40 ? x.video.slice(0, 40) + '…' : x.video)}</span>` : ''}</td><td>${RN[x.round]}</td><td>${x.type === 'ox' ? '○×' : 'A〜D'}</td><td><b>${lab(x.correct)}</b></td><td>${x.limit ? x.limit + '秒' : '手動'}</td>
         <td>${S.questions?.[k] ? (S.questions[k].graded ? '採点済' : '出題済') : '<span class="muted">未出題</span>'}</td>
         <td>${b('qedit', '編集', `data-q="${k}"`)} ${b('qdel', '削除', `data-q="${k}"`, 'warn')}</td></tr>`).join('')}</table></div>` : '<p class="muted">まだありません</p>')
     + minorQBox();
@@ -482,52 +484,96 @@ function projView() {
 }
 const mmss = ms => { const s2 = Math.max(0, Math.ceil(ms / 1000)); return `${Math.floor(s2 / 60)}:${String(s2 % 60).padStart(2, '0')}`; };
 // ---- 個人戦の投影：動画（任意）＋回答した人 ----
+// 動画の場所：YouTube のリンク／動画ファイルのURL／サイトの videos フォルダ／PCから選んだファイル
+function videoSrc(v) {
+  v = String(v || '').trim(); if (!v) return null;
+  const yt = v.match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?(?:.*&)?v=|shorts\/|embed\/|live\/))([\w-]{11})/);
+  if (yt) return { kind: 'yt', id: yt[1], key: 'yt:' + yt[1] };
+  const f = VID.files.get(v) || VID.files.get(v.split('/').pop());
+  if (f) return { kind: 'file', file: f, key: 'file:' + f.name };
+  if (/^https?:\/\//i.test(v)) return { kind: 'url', src: v, key: v };
+  return { kind: 'url', src: 'videos/' + v.replace(/^\/?(videos\/)?/, ''), key: 'site:' + v };   // リポジトリの videos フォルダ
+}
 function projQuiz() {
   const st = S.state || {}, qid = st.qid, q = S.questions?.[qid], ql = S.secret?.qlist?.[qid] || {}, now = db.now();
-  const pick = `<label class="pfolder">🎬 動画フォルダを選ぶ<input type="file" id="vfolder" webkitdirectory multiple hidden></label><label class="pfolder">ファイルを選ぶ<input type="file" id="vfiles" accept="video/*" multiple hidden></label>
+  const pick = `<label class="pfolder">🎬 PCの動画フォルダを選ぶ<input type="file" id="vfolder" webkitdirectory multiple hidden></label><label class="pfolder">ファイルを選ぶ<input type="file" id="vfiles" accept="video/*" multiple hidden></label>
     <span class="pfn">${VID.files.size ? `動画 ${VID.files.size} 本` : ''}</span>`;
   if (!q || ![0, 1, 4].includes(q.round)) return `<div class="ptop">${pick}</div><div class="ph"><div class="pe">QUIZ</div><div class="pt">Get <em>Ready</em></div></div>`;
   const end = q.limit ? q.startAt + q.limit * 1000 : 0, open = q.open && (!end || now < end);
   const ans = Object.entries(S.answers || {}).sort((a, b) => (a[1].t || 0) - (b[1].t || 0));
-  const hasVid = !!ql.video, file = hasVid && VID.files.get(ql.video);
+  const hasVid = !!videoSrc(ql.video);
   const label = q.round === 0 ? 'PRACTICE' : q.round === 4 ? 'ALL OR NOTHING' : 'QUESTION';
   const status = open ? (end ? `<span class="pqt" data-pclock="${end}"></span>` : '<span class="pqt">OPEN</span>') : '<span class="pqt up">TIME UP</span>';
   const chips = ans.map(([k, a], i) => `<span class="pchip ${i === 0 ? 'first' : ''} ${now - (a.t || 0) < 1500 ? 'new' : ''}">${i === 0 ? ICON.crown : ''}<b>${esc(sid(k))}</b>${esc(name(k))}</span>`).join('');
-  return `<div class="ptop">${pick}${hasVid && !file ? `<span class="pwarn">「${esc(ql.video)}」が見つかりません</span>` : ''}</div>
+  return `<div class="ptop">${pick}${VID.err ? `<span class="pwarn">${esc(VID.err)}</span>` : ''}</div>
     <div class="pqhead"><span class="pql">${label} <b>${q.no}</b></span>${status}</div>
     ${hasVid ? '<div id="vslot" class="vslot"></div>' : `<div class="pbig">Q<b>${q.no}</b></div>`}
     <div class="panswers"><div class="pac">ANSWERED <b>${ans.length}</b> / ${uids().length}</div><div class="pchips">${chips || '<span class="pnone">—</span>'}</div></div>`;
 }
-// 動画は再描画で消えないよう、画面とは別に置いて #vslot の位置に重ねる
+// YouTube の埋め込み（IFrame API）
+let ytReady = null;
+function loadYT() {
+  if (ytReady) return ytReady;
+  ytReady = new Promise(res => { window.onYouTubeIframeAPIReady = () => res(window.YT); const sc = document.createElement('script'); sc.src = 'https://www.youtube.com/iframe_api'; document.head.appendChild(sc); });
+  return ytReady;
+}
+// 動画プレーヤー：再描画で消えないよう、画面とは別に置いて #vslot の位置に重ねる
+const fmtT = x => `${Math.floor(x / 60)}:${String(Math.floor(x % 60)).padStart(2, '0')}`;
+function vplayer() {        // いま使っているプレーヤーを同じ形で操作できるようにする
+  const v = VID.el.querySelector('video');
+  if (VID.kind === 'yt' && VID.yt?.getDuration) return { t: () => VID.yt.getCurrentTime() || 0, d: () => VID.yt.getDuration() || 0, paused: () => VID.yt.getPlayerState() !== 1,
+    play: () => VID.yt.playVideo(), pause: () => VID.yt.pauseVideo(), seek: x => VID.yt.seekTo(x, true) };
+  return { t: () => v.currentTime || 0, d: () => v.duration || 0, paused: () => v.paused, play: () => v.play().then(() => setBlocked(false)).catch(() => setBlocked(true)), pause: () => v.pause(), seek: x => { v.currentTime = x; } };
+}
+function setBlocked(b) { VID.el?.classList.toggle('blocked', b); }
 function syncVideo() {
   const st = S.state || {}, qid = st.qid, q = S.questions?.[qid], ql = S.secret?.qlist?.[qid] || {};
-  const slot = L.proj === 'quiz' && document.getElementById('vslot'), file = slot && ql.video && VID.files.get(ql.video);
+  const slot = L.proj === 'quiz' && document.getElementById('vslot'), src = slot ? videoSrc(ql.video) : null;
   if (!VID.el) {
     VID.el = document.createElement('div'); VID.el.className = 'vstage';
-    VID.el.innerHTML = '<video playsinline preload="auto"></video><div class="vbar"><button class="vbtn" data-v="play">▶</button><button class="vbtn" data-v="re">⟲</button><div class="vtrack"><div class="vfill"></div></div><span class="vtime">0:00 / 0:00</span></div>';
+    VID.el.innerHTML = `<div class="vbox"><video playsinline preload="auto"></video><div class="vyt"><div id="ytp"></div></div><button class="vbig" data-v="play">▶ クリックで再生</button></div>
+      <div class="vbar"><button class="vbtn" data-v="play">▶</button><button class="vbtn" data-v="re">⟲</button><div class="vtrack"><div class="vfill"></div></div><span class="vtime">0:00 / 0:00</span></div>`;
     document.body.appendChild(VID.el);
-    const v = VID.el.querySelector('video'), fill = VID.el.querySelector('.vfill'), tm = VID.el.querySelector('.vtime'), pb = VID.el.querySelector('[data-v=play]');
-    const f = x => `${Math.floor(x / 60)}:${String(Math.floor(x % 60)).padStart(2, '0')}`;
-    const upd = () => { const d = v.duration || 0; fill.style.width = (d ? v.currentTime / d * 100 : 0) + '%'; tm.textContent = `${f(v.currentTime || 0)} / ${f(d)}`; pb.textContent = v.paused ? '▶' : '❚❚'; };
-    for (const ev of ['timeupdate', 'play', 'pause', 'loadedmetadata', 'seeked']) v.addEventListener(ev, upd);
+    const v = VID.el.querySelector('video');
+    v.addEventListener('error', () => { VID.err = v.src.startsWith('blob:') ? 'この動画はブラウザで再生できない形式です（H.264 の mp4 に変換してください。iPhone の HEVC/.mov は再生できないことがあります）' : `動画を読み込めません：${S.secret?.qlist?.[S.state?.qid]?.video || ''}（URL・ファイル名を確認してください）`; render(); });
+    v.addEventListener('playing', () => { setBlocked(false); if (VID.err) { VID.err = null; render(); } });
     VID.el.addEventListener('click', e => {
-      const t = e.target.closest('[data-v]');
-      if (t?.dataset.v === 're') { v.currentTime = 0; v.play().catch(() => {}); }
-      else if (t?.dataset.v === 'play' || e.target === v) v.paused ? v.play().catch(() => {}) : v.pause();
-      else if (e.target.closest('.vtrack')) { const r = e.target.closest('.vtrack').getBoundingClientRect(); v.currentTime = (e.clientX - r.left) / r.width * (v.duration || 0); }
+      const t = e.target.closest('[data-v]'), P = vplayer();
+      if (t?.dataset.v === 're') { P.seek(0); P.play(); setBlocked(false); }
+      else if (t?.dataset.v === 'play' || e.target === v) { P.paused() ? P.play() : P.pause(); setBlocked(false); }
+      else if (e.target.closest('.vtrack')) { const r = e.target.closest('.vtrack').getBoundingClientRect(); P.seek((e.clientX - r.left) / r.width * P.d()); }
     });
+    setInterval(() => {      // タイムラインの表示（動画・YouTube 共通）
+      if (!VID.el || VID.el.style.display === 'none') return;
+      const P = vplayer(), d = P.d();
+      VID.el.querySelector('.vfill').style.width = (d ? P.t() / d * 100 : 0) + '%';
+      VID.el.querySelector('.vtime').textContent = `${fmtT(P.t())} / ${fmtT(d)}`;
+      VID.el.querySelector('.vbtn[data-v=play]').textContent = P.paused() ? '▶' : '❚❚';
+    }, 250);
   }
   const v = VID.el.querySelector('video');
-  if (!file) { VID.el.style.display = 'none'; if (!v.paused) v.pause(); return; }
+  if (!src) { VID.el.style.display = 'none'; if (!v.paused) v.pause(); VID.yt?.pauseVideo?.(); return; }
   const r = slot.getBoundingClientRect();
   Object.assign(VID.el.style, { display: 'flex', left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px' });
-  const key = qid + ':' + q.startAt;
-  if (VID.key !== key) {                                   // 新しく出題されたら、頭から再生
-    VID.key = key;
-    if (VID.url) URL.revokeObjectURL(VID.url);
-    VID.url = URL.createObjectURL(file); v.src = VID.url; v.currentTime = 0;
-    if (q.open) v.play().catch(() => {});
+  const key = qid + ':' + q.startAt + ':' + src.key;
+  if (VID.key === key) return;
+  VID.key = key; VID.kind = src.kind; VID.err = null; setBlocked(false);
+  VID.el.classList.toggle('isyt', src.kind === 'yt');
+  if (src.kind === 'yt') {                                   // YouTube
+    v.pause(); v.removeAttribute('src');
+    loadYT().then(YT => {
+      if (VID.yt) { VID.yt.loadVideoById({ videoId: src.id, startSeconds: 0 }); if (!q.open) VID.yt.pauseVideo(); return; }
+      VID.yt = new YT.Player('ytp', { videoId: src.id, playerVars: { autoplay: q.open ? 1 : 0, controls: 0, rel: 0, modestbranding: 1, playsinline: 1 },
+        events: { onReady: e => { if (q.open) { e.target.playVideo(); setTimeout(() => { if (e.target.getPlayerState() !== 1) setBlocked(true); }, 1500); } },
+          onStateChange: e => { if (e.data === 1) setBlocked(false); }, onError: () => { VID.err = 'YouTube の動画を再生できません（限定公開ならOK、非公開・埋め込み禁止は不可）'; render(); } } });
+    });
+    return;
   }
+  VID.yt?.pauseVideo?.();
+  if (VID.url) { URL.revokeObjectURL(VID.url); VID.url = null; }
+  if (src.kind === 'file') { VID.url = URL.createObjectURL(src.file); v.src = VID.url; } else v.src = src.src;
+  v.currentTime = 0;
+  if (q.open) vplayer().play();
 }
 function loadVideos(list) {
   for (const f of list) if (f.type.startsWith('video/') || /\.(mp4|mov|webm|m4v|mkv)$/i.test(f.name)) VID.files.set(f.name, f);
