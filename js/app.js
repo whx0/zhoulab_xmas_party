@@ -46,7 +46,6 @@ function syncSubs() {
   const rkey = ph === 'quiz' ? st.qid : ph === 'tools' ? 'r2tools' : ph === 'spot' ? 'r2spot' : ph === 'line' ? 'r2line' : ph === 'minor' ? 'r3minor' : null;
   want('myResult', rkey && st.result === rkey && me ? `results/${rkey}/${me}` : null);
   want('toolAssets', ph === 'tools' ? 'assets/tools' : null);
-  want('toolSolo', ph === 'tools' && me ? 'tools/solo/' + me : null);
   want('toolDraft', ph === 'tools' && u?.team ? 'tools/draft/' + u.team : null);
   want('toolTeam', ph === 'tools' && u?.team ? 'tools/team/' + u.team : null);
   want('spotAsset', ph === 'spot' ? 'assets/spot' : null);
@@ -105,6 +104,7 @@ function render() {
   let body;
   if (S.myResult) body = viewResult();
   else if (ph === 'quiz' && S.question) body = viewQuestion();
+  else if (ph === 'quizintro') body = viewQuizIntro();
   else if (ph === 'tools') body = viewTools();
   else if (ph === 'spot') body = viewSpot();
   else if (ph === 'line') body = viewLine();
@@ -174,6 +174,12 @@ function qHead(q) {
   if (q.round === 4) return hd(t('stageFinal'), title('final'), subOf('final', t('subFinal')));
   if (q.round === 0) return hd(t('stagePractice'), title('practice', { no: q.no ?? '' }), subOf('practice', t('subPractice')));
   return hd(t('stageSolo'), title('solo', { no: q.no ?? '' }), subOf('solo', t('subSolo')));
+}
+// 個人戦（練習）のルール画面：出題前に管理者が切り替える
+function viewQuizIntro() {
+  const k = S.state.intro === 'practice' ? 'practice' : 'solo';
+  return (k === 'practice' ? hd(t('stagePractice'), 'Practice <em>Round</em>', subOf('practice', t('subPractice'))) : hd(t('stageSolo'), 'Solo <em>Round</em>', subOf('solo', t('subSolo'))))
+    + rtop(k) + bottom(waiting('GET READY', t('waitNext')));
 }
 function viewQuestion() {
   const q = S.question, a = S.myAnswer, st = S.state;
@@ -349,27 +355,24 @@ async function minorVote(auto = false) {
 // ---- R2 道具選び ----
 function viewTools() {
   const st = S.state, u = U(), assets = toArr(S.toolAssets), N = S.cfg.pickCount;
-  const leader = u.team && S.teams[u.team]?.leader === me;
+  const leader = !!u.team && S.teams[u.team]?.leader === me;
   const open = st.toolOpen && db.now() < (st.toolEndAt || 0);
-  const solo = st.toolStep !== 'team';
-  let h = hd(t('stageNasa'), title('nasa'), S.rules?.nasa?.sub_ja ? subOf('nasa', '') : solo ? t('subNasaSolo', { n: N }) : leader ? t('subNasaLeader', { n: N }) : t('subNasaMember'));
+  let h = hd(t('stageNasa'), title('nasa'), S.rules?.nasa?.sub_ja ? subOf('nasa', '') : leader ? t('subNasaLeader', { n: N }) : t('subNasaMember', { n: N }));
   h += rtop('nasa', { n: N });
   if (!assets.length) return h + bottom(waiting('LOADING'));
   if (open) h += cdBar(st.toolStartAt || st.toolEndAt - 60000, st.toolEndAt, 'stick');
-  let mode, picks;
-  if (solo) { if (S.toolSolo) { mode = 'view'; picks = toArr(S.toolSolo); } else mode = open ? 'edit' : 'view'; }
-  else if (S.toolTeam) { mode = 'view'; picks = toArr(S.toolTeam); }
-  else if (leader && open) mode = 'edit';
-  else { mode = 'view'; picks = toArr(S.toolDraft); }
-  const key = (st.toolStep || '') + (leader ? 'L' : '');
-  if (L.toolsKey !== key) { L.toolsKey = key; L.tools = solo ? [] : toArr(S.toolDraft); }
-  const sel = mode === 'edit' ? L.tools : (picks || []);
-  const done = solo ? !!S.toolSolo : !!S.toolTeam;
-  h += `<div class="meta"><span class="t">${solo ? 'SOLO' : 'TEAM'}${!open ? ' · TIME UP' : ''}</span><b>${sel.length}<small> / ${N}</small></b></div>`;
+  const done = !!S.toolTeam, draft = toArr(S.toolDraft);
+  // リーダー：チームの案（みんなのスマホに同期）→ 提出。メンバー：自分用のメモ（どこにも送らない）
+  if (leader && L.toolsKey !== 'L' + (st.toolStartAt || '')) { L.toolsKey = 'L' + (st.toolStartAt || ''); L.tools = draft; }
+  if (!leader && L.toolsKey !== 'M' + (st.toolStartAt || '')) { L.toolsKey = 'M' + (st.toolStartAt || ''); try { L.tools = JSON.parse(localStorage.getItem('xmas_memo_' + me + '_' + (st.toolStartAt || '')) || '[]'); } catch { L.tools = []; } }
+  const edit = !done && open, sel = done ? toArr(S.toolTeam) : L.tools;
+  h += `<div class="meta tmeta"><span class="t">${leader ? 'TEAM' : 'MY MEMO'}${!open ? ' · TIME UP' : ''}</span><b>${sel.length}<small> / ${N}</small></b></div>`;
+  if (!leader) h += `<div class="note2">${t('memoNote', { n: draft.length, m: N })}</div>`;
   if (done) h += `<div class="done"><span class="stamp">${ICON.check}${t('submitted')}</span></div>`;
-  h += `<div class="tiles">${assets.map((a, i) => `<button class="tile ${sel.includes(i) ? 'on' : ''}" ${mode === 'edit' ? `data-act="tool" data-i="${i}"` : 'disabled'}>
+  h += `<div class="tiles">${assets.map((a, i) => `<button class="tile ${sel.includes(i) ? 'on' : ''} ${!leader && draft.includes(i) ? 'lead' : ''}" ${edit ? `data-act="tool" data-i="${i}"` : 'disabled'}>
       <span class="no">${String(i + 1).padStart(2, '0')}</span><img src="${a.data}" alt="">${a.label ? `<span class="nm">${esc(a.label)}</span>` : ''}</button>`).join('')}</div>`;
-  return h + bottom(mode === 'edit' ? `<button class="btn" data-act="toolsubmit" ${L.tools.length === N ? '' : 'disabled'}>Decide<small>${L.tools.length} / ${N}　${t('decideSub')}</small></button>` : waiting(done ? 'SUBMITTED' : 'PLEASE WAIT'));
+  return h + bottom(leader && edit ? `<button class="btn" data-act="toolsubmit" ${L.tools.length === N ? '' : 'disabled'}>Decide<small>${L.tools.length} / ${N}　${t('decideSub')}</small></button>`
+    : waiting(done ? 'SUBMITTED' : leader ? 'TIME UP' : 'LEADER SUBMITS', done ? '' : leader ? '' : t('subNasaMember', { n: N })));
 }
 
 // ---- R2 間違い探し ----
@@ -544,14 +547,16 @@ const ACT = {
     if (k >= 0) L.tools.splice(k, 1);
     else if (L.tools.length < S.cfg.pickCount) L.tools.push(i);
     else return flash(t('maxPick', { n: S.cfg.pickCount }));
-    if (S.state.toolStep === 'team') db.set('tools/draft/' + U().team, L.tools.length ? [...L.tools] : null);
+    const u = U();
+    if (u.team && S.teams[u.team]?.leader === me) db.set('tools/draft/' + u.team, L.tools.length ? [...L.tools] : null);   // リーダーの案はチームに共有
+    else try { localStorage.setItem('xmas_memo_' + me + '_' + (S.state.toolStartAt || ''), JSON.stringify(L.tools)); } catch {}
     render();
   },
   async toolsubmit() {
     const st = S.state;
     if (L.tools.length !== S.cfg.pickCount || !(st.toolOpen && db.now() < st.toolEndAt)) return;
-    if (st.toolStep === 'team') await db.set('tools/team/' + U().team, [...L.tools]);
-    else await db.set('tools/solo/' + me, [...L.tools]);
+    const u = U(); if (!u.team || S.teams[u.team]?.leader !== me) return;
+    await db.set('tools/team/' + u.team, [...L.tools]);
   },
   zoom(el) { L.zoom = +el.dataset.z; render(); },
   gnum(el) { L.gsel = +el.dataset.n; render(); },

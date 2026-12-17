@@ -200,9 +200,9 @@ input[type=range].slider::-moz-range-thumb { width: 14px; height: 14px; backgrou
 .meta .t svg { width: 13px; height: 13px; color: var(--gold2); }
 .meta b { font-family: var(--serif); font-size: 26px; font-weight: 500; }
 .meta b small { font-size: 15px; color: var(--gold2); }
-.tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
-.tile { position: relative; border-radius: 10px; background: var(--paper); border: 1px solid var(--line); padding: 8px 6px 7px; cursor: pointer; text-align: center; box-shadow: 0 8px 16px rgba(10, 30, 45, .14); color: var(--ink); }
-.tile img { width: 72%; aspect-ratio: 1; object-fit: contain; border-radius: 6px; display: block; margin: 4px auto 4px; background: #fff; }
+.tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 7px; }
+.tile { position: relative; min-width: 0; border-radius: 10px; background: var(--paper); border: 1px solid var(--line); padding: 8px 6px 7px; cursor: pointer; text-align: center; box-shadow: 0 8px 16px rgba(10, 30, 45, .14); color: var(--ink); }
+.tile img { width: 70%; max-width: 70px; aspect-ratio: 1; object-fit: contain; border-radius: 6px; display: block; margin: 4px auto 4px; background: #fff; }
 .tile .nm { font-size: 10px; letter-spacing: .1em; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; display: block; }
 .tile .no { position: absolute; top: 4px; left: 7px; font-family: var(--serif); font-size: 11px; color: var(--ink2); }
 .tile.on { background: var(--navy); color: #fff; border-color: var(--navy); box-shadow: inset 0 0 0 3px var(--navy), inset 0 0 0 4px var(--gold), 0 10px 20px rgba(15, 42, 57, .3); }
@@ -646,3 +646,11 @@ body.admin { background: #f3f2ee; min-height: 100vh; font-size: 14px; }
 .fore .fteam .fgenre { display: block; margin-top: 6px; font-family: var(--jp); font-size: 14px; letter-spacing: .12em; color: rgba(255, 255, 255, .8); }
 .proj .pgenre { font-size: clamp(22px, 2.6vw, 40px); font-weight: 700; margin-top: 1vh; }
 .proj .pgenre small { display: block; font-size: .5em; font-weight: 400; opacity: .75; letter-spacing: .1em; }
+
+.tile { padding: 6px 4px 5px; }
+body.player .tile .nm { font-size: 10px; letter-spacing: .02em; }
+.tile.lead { outline: 2px dashed var(--gold); outline-offset: -4px; }
+.note2 { color: rgba(255, 255, 255, .85); font-size: 12px; line-height: 1.5; margin: -4px 0 10px; text-align: center; }
+.meta.tmeta { background: rgba(14, 33, 54, .9); border: 1px solid rgba(214, 178, 106, .6); border-radius: 12px; padding: 8px 14px; align-items: center; }
+.meta.tmeta b { color: #fff; }
+.note2 { background: rgba(14, 33, 54, .85); border-radius: 10px; padding: 7px 12px; margin: 0 0 10px; }

@@ -72,7 +72,8 @@ const T = {
   // ---- NASA ----
   subNasaSolo: { ja: '持っていく道具を {n} 個えらぼう（まずは1人で）', en: 'Pick {n} items to bring (on your own first)', zh: '选出要带的 {n} 件物品（先自己选）' },
   subNasaLeader: { ja: 'チームの {n} 個を決めて提出しよう', en: 'Decide your team’s {n} items and submit', zh: '决定团队的 {n} 件物品并提交' },
-  subNasaMember: { ja: 'チームで話し合おう。提出はリーダーが行います', en: 'Discuss with your team. The leader submits', zh: '和队友讨论，由队长提交' },
+  subNasaMember: { ja: '自分のメモに印を付けながら、チームで話し合おう。提出はリーダーが行います', en: 'Mark your own memo and discuss with your team. The leader submits', zh: '一边在自己的备忘里做标记，一边和队友讨论。由队长提交' },
+  memoNote: { ja: '印は自分用のメモです（提出されません）。点線の枠＝リーダーの案（{n} / {m}）', en: 'Your marks are just a memo (not submitted). Dotted frame = leader’s picks ({n} / {m})', zh: '你的标记只是备忘（不会提交）。虚线框＝队长的选择（{n} / {m}）' },
   submitted: { ja: '提出しました', en: 'Submitted', zh: '已提交' },
   maxPick: { ja: '選べるのは {n} 個までです', en: 'You can pick up to {n}', zh: '最多只能选 {n} 个' },
   // ---- 間違い探し ----
@@ -149,9 +150,9 @@ const R = {
     zh: ['一人点击“创建”后会显示队伍编号。队长由主持人指定。', '其他成员输入该编号加入，每队最多{n}人。', '请让日本学生和留学生各至少2人。'],
   },
   nasa: {
-    ja: ['無人の大自然でサバイバル！持っていく道具を{n}個選びます。', 'まず1人で選び、そのあとチームで話し合ってリーダーが提出します。', 'サバイバル番組「ALONE」の上位者が実際に持っていった道具が正解。チームで当てた数に応じて、全員に得点が入ります。'],
-    en: ['Survive alone in the wilderness! Pick {n} items to bring.', 'First choose on your own, then discuss as a team; the leader submits.', 'The correct items are the ones top finishers of the TV show "ALONE" actually took. Everyone on the team gets points for each correct item.'],
-    zh: ['在无人的大自然中求生！选出要带的{n}件物品。', '先自己选，然后和队友讨论，由队长提交。', '节目《ALONE》中优胜者实际携带的物品为正确答案。按团队猜中的数量给全员加分。'],
+    ja: ['無人の大自然でサバイバル！持っていく道具を{n}個選びます。', '各自のスマホでメモしながらチームで話し合い、リーダーがチームの{n}個を提出します。', 'サバイバル番組「ALONE」の上位者が実際に持っていった道具が正解。チームで当てた数に応じて、全員に得点が入ります。'],
+    en: ['Survive alone in the wilderness! Pick {n} items to bring.', 'Mark your ideas on your own phone while discussing as a team; the leader submits the team’s {n} items.', 'The correct items are the ones top finishers of the TV show "ALONE" actually took. Everyone on the team gets points for each correct item.'],
+    zh: ['在无人的大自然中求生！选出要带的{n}件物品。', '一边在自己的手机上做标记一边和队友讨论，由队长提交团队的{n}件物品。', '节目《ALONE》中优胜者实际携带的物品为正确答案。按团队猜中的数量给全员加分。'],
   },
   spot: {
     ja: ['チーム全員のスマホに同じ画像が出ます。拡大して違いを探しましょう。', '〇をつけられるのはリーダーだけ（最大{cap}個）。見つけたらリーダーに伝えてください。', '時間内に正しく見つけた数でチームの順位が決まります。'],

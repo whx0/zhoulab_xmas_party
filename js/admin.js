@@ -59,7 +59,7 @@ const step = (n, title, desc, actions, st = '') => `<div class="step ${st}"><div
   <div><div class="st">${title}</div>${desc ? `<div class="sd">${desc}</div>` : ''}</div><div class="sa">${actions}</div></div>`;
 const box = (title, inner, extra = '') => `<div class="box"><h4>${title}${extra}</h4>${inner}</div>`;
 const kpi = (k, v) => `<div class="kpi"><div class="k">${k}</div><div class="v">${v}</div></div>`;
-const PHASE_JA = { timer: 'タイマー', lobby: '待機（ID表示）', team: 'チーム作り', pair: 'ペア作り', quiz: '問題', tools: '道具選び', spot: '間違い探し', gift: 'プレゼントゲーム', line: 'おでこ整列', minor: '少数決サバイバル', end: '終了' };
+const PHASE_JA = { timer: 'タイマー', lobby: '待機（ID表示）', team: 'チーム作り', pair: 'ペア作り', quiz: '問題', tools: '道具選び', spot: '間違い探し', gift: 'プレゼントゲーム', line: 'おでこ整列', minor: '少数決サバイバル', quizintro: '個人戦（ルール）', end: '終了' };
 // ゲームの記録（参加者以外）
 const PLAY_DATA = { line: null, minor: null, mvotes: null, points: null, ctime: null, answers: null, results: null, questions: null, tools: null, spot: null, gift: null, teams: null, pairs: null, r4items: null, timer: null };
 const playerURL = () => location.href.replace(/admin\.html.*$/, '');
@@ -73,7 +73,7 @@ const PAGES = [
 ];
 function livePage() {
   const st = S.state || {}, q = S.questions?.[st.qid];
-  return { timer: 'timer', lobby: 'lobby', team: 'team', pair: 'pair', tools: 'tools', spot: 'spot', gift: 'gift', line: 'line', minor: 'minor', end: 'final', quiz: q?.round === 4 ? 'r4' : 'r1' }[st.phase];
+  return { timer: 'timer', lobby: 'lobby', team: 'team', pair: 'pair', tools: 'tools', spot: 'spot', gift: 'gift', line: 'line', minor: 'minor', quizintro: 'r1', end: 'final', quiz: q?.round === 4 ? 'r4' : 'r1' }[st.phase];
 }
 
 // ---------- 描画 ----------
@@ -251,7 +251,10 @@ function questionList(rounds) {
         <td>${b('qstart', live ? 'もう一度出題' : '▶ 出題', `data-q="${k}"`, live ? '' : 'main')}</td></tr>`; }).join('')}</table></div>`);
 }
 function pgR1() {
+  const st = S.state || {}, intro = st.phase === 'quizintro' ? st.intro : null;
   return head('練習・個人戦', 'PowerPointで問題を映しながら、「▶ 出題」→（自動で締切）→「採点する」を繰り返します。')
+    + `<div class="steps">${step(1, '参加者の画面を切り替える（ルールを表示）', '出題前に、練習か個人戦のルール画面を出します。「▶ 出題」を押すと自動で問題の画面に変わります。',
+      `${intro === 'practice' ? '<span class="ok">✓ 練習を表示中</span>' : b('qintro', '練習のルール', 'data-v="practice"')} ${intro === 'solo' ? '<span class="ok">✓ 個人戦を表示中</span>' : b('qintro', '個人戦のルール', 'data-v="solo"', 'main')}`, intro ? 'done' : '')}</div>`
     + box('投影画面（回答した人を前に出す）', `<p class="hint">回答した人の ID・名前が、確定した順に画面の下へ出ます（1番乗りに王冠）。何を選んだかは出ません。動画の問題は、投影画面で動画フォルダを選んでおくと出題と同時に再生されます。</p>${projBtns('quiz')}`)
     + questionPanel([0, 1]) + questionList([0, 1]);
 }
@@ -311,24 +314,21 @@ function pgTools() {
   const open = st.phase === 'tools' && st.toolOpen && db.now() < (st.toolEndAt || 0);
   const tsc = teamToolScores(), per = S.cfg.nasaPer;
   const graded = !!S.results?.r2tools;
-  const s1 = st.phase === 'tools' && st.toolStep === 'solo', s2 = st.phase === 'tools' && st.toolStep === 'team';
+  const started = st.phase === 'tools' && !!st.toolStartAt;
   const ready = assets.length && tp.some(v => +v);
-  const rows = Object.keys(teams).map(tid => {
-    const mem = Object.keys(teams[tid].members || {}), ss = mem.filter(k => solo[k]).map(k => toolHits(solo[k], tp));
-    return { tid, sc: tsc[tid], done: !!tteam[tid], avg: ss.length ? (ss.reduce((a, b) => a + b, 0) / ss.length).toFixed(1) : '—', n: ss.length, m: mem.length };
-  }).sort((a, b) => b.sc - a.sc);
-  return head('チーム戦・NASAゲーム', `①まず一人ずつ${S.cfg.pickCount}個選ぶ → ②チームで話し合ってリーダーが提出 → ③採点（正解の道具を1個当てるごとに、チーム全員に +${fmtN(per)} 点）。`)
+  const rows = Object.keys(teams).map(tid => ({ tid, sc: tsc[tid], done: !!tteam[tid] })).sort((a, b) => b.sc - a.sc);
+  return head('チーム戦・NASAゲーム', `全員のスマホに道具が出ます。メンバーは自分用のメモに印を付けながら話し合い（提出なし）、リーダーがチームの${S.cfg.pickCount}個を提出 → 採点（正解の道具を1個当てるごとに、チーム全員に +${fmtN(per)} 点）。`)
     + (Object.keys(teams).some(t => !teams[t].leader) ? box('⚠ リーダーが決まっていないチームがあります', `<p>リーダーがいないとチームの回答を提出できません。 ${b('go', 'チーム作りへ', 'data-p="team"', 'main')}</p>`) : '')
     + (!ready ? box('⚠ 準備ができていません', `<p>道具の画像と正解を登録してください。 ${b('go', 'チーム戦の素材へ', 'data-p="mat"', 'main')}</p>`) : '')
     + `<div class="steps">
-      ${step(1, '個人で選ぶ（スマホを道具選びの画面にして開始）', `時間 <input id="toolmin1" class="s" type="number" value="1" step="0.5" data-keep> 分　${s1 && open ? `🟢 受付中 残り ${timer(st.toolEndAt)} 秒` : ''}`, s1 && open ? b('toolstop', '今すぐ締め切る', '', 'warn') : b('toolstart', '▶ 個人選択を開始', 'data-s="solo"', 'main'), s1 ? (open ? 'now' : 'done') : s2 || graded ? 'done' : 'now')}
-      ${step(2, 'チームで話し合って、リーダーが提出', `時間 <input id="toolmin2" class="s" type="number" value="6" step="0.5" data-keep> 分　${s2 && open ? `🟢 受付中 残り ${timer(st.toolEndAt)} 秒` : ''}`, s2 && open ? b('toolstop', '今すぐ締め切る', '', 'warn') : b('toolstart', '▶ チーム提出を開始', 'data-s="team"', 'main'), s2 ? (open ? 'now' : 'done') : graded ? 'done' : '')}
-      ${step(3, '採点して、スマホに結果を表示', `当てた数 × ${fmtN(per)} 点が、チームのメンバー全員に入ります。`, graded ? `<span class="ok">✓ 採点済み</span> ${b('grade2', 'やり直す', 'data-k="r2tools"')}` : b('grade2', '✅ 採点する', 'data-k="r2tools"', 'main big'), graded ? 'done' : s2 && !open ? 'now' : '')}</div>`
-    + `<div class="kpis">${kpi('個人で提出', `${Object.keys(solo).length} / ${uids().length}`)}${kpi('チームで提出', `${Object.keys(tteam).length} / ${Object.keys(teams).length}`)}</div>`
-    + box('結果（発表用）', rows.length ? `<div class="scroll"><table class="tbl"><tr><th>チーム</th><th>当てた数</th><th>メンバー個人の平均</th><th>選んだ道具（✓＝正解）</th><th style="text-align:right">加点（1人あたり）</th></tr>
-      ${rows.map(r => `<tr><td>${tb(r.tid)}</td><td class="r">${r.done ? `<b>${r.sc}</b> / ${S.cfg.pickCount}` : '未提出'}</td><td>${r.avg}（${r.n}/${r.m}人）</td>
+      ${step(1, '道具選びを開始（全員のスマホに道具が出ます）', `時間 <input id="toolmin" class="s" type="number" value="7" step="0.5" data-keep> 分　${open ? `🟢 受付中 残り ${timer(st.toolEndAt)} 秒` : ''}`, open ? b('toolstop', '今すぐ締め切る', '', 'warn') : b('toolstart', started ? '▶ もう一度開始' : '▶ 開始', '', started ? '' : 'main'), open ? 'now' : started || graded ? 'done' : 'now')}
+      ${step(2, 'チームで話し合って、リーダーが提出', `提出済み ${Object.keys(tteam).length} / ${Object.keys(teams).length} チーム`, '', open ? 'now' : started ? 'done' : '')}
+      ${step(3, '採点して、スマホに結果を表示', `当てた数 × ${fmtN(per)} 点が、チームのメンバー全員に入ります。`, graded ? `<span class="ok">✓ 採点済み</span> ${b('grade2', 'やり直す', 'data-k="r2tools"')}` : b('grade2', '✅ 採点する', 'data-k="r2tools"', 'main big'), graded ? 'done' : started && !open ? 'now' : '')}</div>`
+    + `<div class="kpis">${kpi('チームで提出', `${Object.keys(tteam).length} / ${Object.keys(teams).length}`)}</div>`
+    + box('結果（発表用）', rows.length ? `<div class="scroll"><table class="tbl"><tr><th>チーム</th><th>当てた数</th><th>選んだ道具（✓＝正解）</th><th style="text-align:right">加点（1人あたり）</th></tr>
+      ${rows.map(r => `<tr><td>${tb(r.tid)}</td><td class="r">${r.done ? `<b>${r.sc}</b> / ${S.cfg.pickCount}` : '未提出'}</td>
         <td class="hint">${toArr(tteam[r.tid]).map(i => (+tp[i] > 0 ? '✓' : '') + (assets[i]?.label || String(i + 1))).join('、')}</td><td class="r">+${fmtN(r.sc * per)}</td></tr>`).join('')}</table></div>
-      <p class="hint">「チームで当てた数」と「個人の平均」を並べると、話し合いで良くなったかが分かります。</p>` : '<p class="muted">チームがありません</p>')
+` : '<p class="muted">チームがありません</p>')
     + box('正解発表（投影画面）', `<p class="hint">投影画面で、まず正解の道具、次に各チームの回答（正解に金の枠）を見せます。</p>
       <div style="display:flex;gap:8px;flex-wrap:wrap">${[[0, '隠す'], [1, '① 正解の道具を見せる'], [2, '② 各チームの回答も見せる']].map(([v, l]) => b('nasashow', l, `data-v="${v}"`, (st.nasaShow || 0) === v ? 'main' : '')).join(' ')}</div>
       <div style="margin-top:10px">${projBtns('nasa')}</div>`);
@@ -855,11 +855,12 @@ const ACT = {
     alert('保存しました');
   },
   async toolstart(el) {
-    const s = el.dataset.s, min = +val(s === 'solo' ? 'toolmin1' : 'toolmin2') || 1;
-    if (s === 'solo' && S.tools && Object.keys(S.tools).length && confirm('前回の選択データ（個人・チーム）を消してから始めますか？\nOK＝消す／キャンセル＝残す')) await db.set('tools', null);
-    const now = db.now(); await setState({ phase: 'tools', toolStep: s, toolOpen: true, toolStartAt: now, toolEndAt: now + min * 60000, result: null });
+    const min = +val('toolmin') || 7;
+    if (S.tools && Object.keys(S.tools).length && confirm('前回の選択データ（チームの案・提出）を消してから始めますか？\nOK＝消す／キャンセル＝残す')) await db.set('tools', null);
+    const now = db.now(); await setState({ phase: 'tools', toolStep: 'team', toolOpen: true, toolStartAt: now, toolEndAt: now + min * 60000, result: null });
   },
   toolstop: () => setState({ toolOpen: false }),
+  qintro: el => setState({ phase: 'quizintro', intro: el.dataset.v, result: null }),
   async spotupload() {
     const f = document.getElementById('spotfile')?.files?.[0]; if (!f) return alert('画像を選んでください');
     const c = await compressImage(f, 1600, 0.85);
