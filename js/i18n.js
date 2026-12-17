@@ -6,6 +6,7 @@ const T = {
   stageSolo: { ja: '個人戦', en: 'Solo Round', zh: '个人赛' },
   stageNasa: { ja: 'チーム戦・NASAゲーム', en: 'Team · NASA Game', zh: '团队赛 · NASA游戏' },
   hitsLbl: { ja: '個 正解', en: 'CORRECT', zh: '个 正确' },
+  nowPts: { ja: 'いま正解すると', en: 'Correct now =', zh: '现在答对得' },
   stageLine: { ja: 'チーム戦・おでこ整列', en: 'Team · Forehead Line-up', zh: '团队赛 · 额头排序' },
   stageMinor: { ja: '少数決サバイバル', en: 'Minority Survival', zh: '少数派生存' },
   stageSpot: { ja: 'チーム戦・間違い探し', en: 'Team · Spot the Difference', zh: '团队赛 · 找不同' },
@@ -140,9 +141,9 @@ const R = {
     zh: ['题目会显示在大屏幕上。', '从A〜D中选一个并点击“确定”，确定后不能更改。', '这是练习，不计分。'],
   },
   solo: {
-    ja: ['問題はスクリーンに表示されます。', 'A〜D から1つ選んで「決定」。1問につき1回だけ、変更はできません。', '早く正解するほど高得点（{max}点 → 制限時間ぎりぎりで{min}点）。不正解は0点。', '「決定」を押さなくても、時間になった時点で選んでいる回答が自動的に確定します。'],
-    en: ['Questions are shown on the screen.', 'Choose one of A–D and press Submit. One answer per question; no changes.', 'The faster you answer correctly, the more points ({max} → {min} at the time limit). Wrong = 0.', 'When time runs out, the choice you have selected is submitted automatically.'],
-    zh: ['题目会显示在大屏幕上。', '从A〜D中选一个并点击“确定”。每题只能答一次，不能更改。', '越快答对得分越高（{max}分 → 到时限时{min}分）。答错得0分。', '即使没有点“确定”，时间到时所选的答案也会自动提交。'],
+    ja: ['問題はスクリーンに表示されます。', 'A〜D から1つ選んで「決定」。1問につき1回だけ、変更はできません。', '早く正解するほど高得点（{max}点から{step}秒ごとに1点ずつ減り、最低{min}点）。不正解は0点。', '「決定」を押さなくても、締め切りの時点で選んでいる回答が自動的に確定します。'],
+    en: ['Questions are shown on the screen.', 'Choose one of A–D and press Submit. One answer per question; no changes.', 'The faster you answer correctly, the more points ({max} points, minus 1 every {step} seconds, at least {min}). Wrong = 0.', 'When the question closes, the choice you have selected is submitted automatically.'],
+    zh: ['题目会显示在大屏幕上。', '从A〜D中选一个并点击“确定”。每题只能答一次，不能更改。', '越快答对得分越高（从{max}分开始，每{step}秒减1分，最低{min}分）。答错得0分。', '即使没有点“确定”，截止时所选的答案也会自动提交。'],
   },
   team: {
     ja: ['1人が「作成」を押すとチーム番号が表示されます。リーダーは幹事が決めます。', '他のメンバーはその番号を入力して参加します。定員は{n}人。', '日本人と留学生がそれぞれ2人以上になるようにしましょう。'],

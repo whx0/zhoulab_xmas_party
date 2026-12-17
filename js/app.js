@@ -1,6 +1,6 @@
 // 参加者画面
 import { db, TS, MOCK, auth } from './db.js';
-import { CFG_DEFAULT, toArr, sum, other, remaining, ranking, giftSet, giftPick, giftAuto, lineGenre } from './logic.js';
+import { CFG_DEFAULT, toArr, sum, other, remaining, ranking, giftSet, giftPick, giftAuto, lineGenre, r1Score } from './logic.js';
 import { esc, patch, fmtSec, fmtN, sid, ukey, tkey, ICON, wreathHTML, ornamentHTML, BG_HTML } from './ui.js';
 import { LANGS, TITLE_DEFAULT, t as tr, rules as rl } from './i18n.js';
 
@@ -179,7 +179,7 @@ function qHead(q) {
 function viewQuizIntro() {
   const k = S.state.intro === 'practice' ? 'practice' : 'solo';
   return (k === 'practice' ? hd(t('stagePractice'), 'Practice <em>Round</em>', subOf('practice', t('subPractice'))) : hd(t('stageSolo'), 'Solo <em>Round</em>', subOf('solo', t('subSolo'))))
-    + rtop(k) + bottom(waiting('GET READY', t('waitNext')));
+    + rtop(k, { max: S.cfg.r1Max, min: S.cfg.r1Min, step: S.cfg.r1Step }) + bottom(waiting('GET READY', t('waitNext')));
 }
 function viewQuestion() {
   const q = S.question, a = S.myAnswer, st = S.state;
@@ -195,8 +195,9 @@ function viewQuestion() {
       <div class="note">${t('locked')}</div></div>` + bottom(waiting('WAITING FOR RESULT'));
   }
   if (!q.open || timeUp) return h + `<div class="locked"><div class="stamp">${ICON.clock}TIME UP</div><div class="note">${t('timeUp')}</div></div>` + bottom(waiting('WAITING FOR RESULT', t('waitResult')));
-  h += rtop(qRule(q), { max: S.cfg.r1Max, min: S.cfg.r1Min });
+  h += rtop(qRule(q), { max: S.cfg.r1Max, min: S.cfg.r1Min, step: S.cfg.r1Step });
   if (q.limit) h += ring(q.startAt, end);
+  else if (q.round === 1) h += `<div class="nowpts"><span>${t('nowPts')}</span><b data-r1pts="${q.startAt}"></b><small>PTS</small></div>`;
   h += `<div class="${q.type === 'ox' ? 'oxs' : 'sqs'}">${choices.map(c => choiceEl(q, c, L.sel === c)).join('')}</div>`;
   if (q.round === 4) {
     const max = Math.max(total(), 0); L.bet = Math.min(L.bet, max);
@@ -596,6 +597,7 @@ function tick() {
   const mmss = ms => { const s2 = Math.max(0, Math.ceil(ms / 1000)); return `${Math.floor(s2 / 60)}:${String(s2 % 60).padStart(2, '0')}`; };
   for (const el of document.querySelectorAll('[data-mmss]')) { const r = +el.dataset.mmss - now; el.textContent = mmss(r); el.closest('.cd.stick')?.classList.toggle('warn', r < 30000); }
   for (const el of document.querySelectorAll('.cdbar i')) { const s1 = +el.dataset.s, e1 = +el.dataset.e; el.style.width = Math.max(0, Math.min(100, (e1 - now) / (e1 - s1) * 100)) + '%'; }
+  for (const el of document.querySelectorAll('[data-r1pts]')) el.textContent = r1Score(now - +el.dataset.r1pts, S.cfg);
   for (const el of document.querySelectorAll('[data-cd]')) el.textContent = Math.max(1, Math.ceil((+el.dataset.cd - now) / 1000));
   for (const el of document.querySelectorAll('[data-tm]')) el.textContent = mmss(timerRemain(S.timer));
   for (const el of document.querySelectorAll('.tarc')) { const tm = S.timer || {}; const r = tm.dur ? Math.max(0, Math.min(1, timerRemain(tm) / tm.dur)) : 0; el.style.strokeDashoffset = (289 * (1 - r)).toFixed(1); }
@@ -607,8 +609,9 @@ function tick() {
 // 制限時間になったら、選んでいる回答で自動的に確定（何も選んでいなければ無回答のまま）
 async function autoLock() {
   const q = S.question, st = S.state;
-  if (st.phase !== 'quiz' || !q?.open || !q.limit || S.myAnswer || !L.sel || L.autoDone === st.qid) return;
-  if (db.now() < q.startAt + q.limit * 1000 - 350) return;
+  const dl = q?.limit ? q.startAt + q.limit * 1000 : q?.closeAt;      // 締切（制限時間 or 管理者が押した締切）
+  if (st.phase !== 'quiz' || !q?.open || !dl || S.myAnswer || !L.sel || L.autoDone === st.qid) return;
+  if (db.now() < dl - 350) return;
   L.autoDone = st.qid;
   const a = { c: L.sel, t: TS };
   if (q.round === 4) a.bet = Math.min(L.bet, Math.max(total(), 0));

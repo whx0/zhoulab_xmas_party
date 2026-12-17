@@ -1,7 +1,7 @@
 // 管理者画面（当日の進行順に、上から押していけばいい作り）
 import { db, TS, MOCK, auth } from './db.js';
 import { ADMIN_EMAILS } from './config.js';
-import { CFG_DEFAULT, toArr, sum, ranking, gradeNormal, gradeR4, rankPoints, toolScore, toolHits, spotCount,
+import { CFG_DEFAULT, toArr, sum, ranking, gradeNormal, gradeR4, r1Score, rankPoints, toolScore, toolHits, spotCount,
   other, remaining, giftNew, giftAuto, lineDeal, lineDealHard, lineDealEmoji, lineHintsEmoji, LINE_GENRES, lineGenre, isEmojiNum, lineVal, lineShow, lineHints, minorJudge, minorScore } from './logic.js';
 import { RULE_KEYS, RULES_DEFAULT, TITLE_DEFAULT } from './i18n.js';
 import { esc, teamColor, CHOICE_COLORS, compressImage, patch, fmtSec, fmtN, sid, ukey, tkey, ICON } from './ui.js';
@@ -118,15 +118,14 @@ function pgQ() {
         <label>ラウンド <select id="f_round" data-keep>${[[1, '個人戦'], [0, '練習（得点なし）']].map(([v, t]) => `<option value="${v}" ${e?.round === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
         <label>形式 <select id="f_type" data-keep><option value="abcd" ${e?.type === 'abcd' ? 'selected' : ''}>A〜D の4択</option><option value="ox" ${e?.type === 'ox' ? 'selected' : ''}>○×</option></select></label>
         <label>正解 <select id="f_cor" data-keep>${['A', 'B', 'C', 'D', 'O', 'X'].map(c => `<option value="${c}" ${e?.correct === c ? 'selected' : ''}>${lab(c)}</option>`).join('')}</select></label>
-        <label>制限時間 <input id="f_limit" class="s" type="number" value="${e ? e.limit : S.cfg.limitSec}" data-keep> 秒</label>
         <label>動画（任意） <input id="f_video" value="${esc(e?.video || '')}" placeholder="YouTube のリンク / 動画のURL / aha1.mp4" style="width:22em" data-keep></label></div>
       <p class="hint">動画：動画の問題だけ入れます。空欄なら動画なし。出題と同時に投影画面で再生します。次のどれでもOK：<br>
         ① <b>YouTube のリンク</b>（限定公開でOK。いちばん簡単）　② <b>動画ファイルのURL</b>（https://…mp4）<br>
         ③ <b>ファイル名</b>（例 aha1.mp4）：GitHub のリポジトリの <code>videos</code> フォルダに置いた動画、または投影画面で「PCの動画フォルダを選ぶ」で選んだ動画を再生します。</p>
       <p class="hint">制限時間 0 ＝ 時間で締め切らない（締切ボタンで手動）。○×の問題は正解を ○ か × に。</p>
       <div class="rowf">${b('qsave', e ? '💾 変更を保存' : '＋ 追加する', '', 'main')}${e ? b('qcancel', 'キャンセル') : ''}</div>`)
-    + box(`登録済み（${list.length}問）`, list.length ? `<div class="scroll"><table class="tbl"><tr><th>No.</th><th>タイトル</th><th>ラウンド</th><th>形式</th><th>正解</th><th>制限時間</th><th>状態</th><th></th></tr>
-      ${list.map(([k, x]) => `<tr><td>${x.no}</td><td><b>${esc(x.title || '')}</b>${x.video ? ` <span class="hint">🎬 ${esc(x.video.length > 40 ? x.video.slice(0, 40) + '…' : x.video)}</span>` : ''}</td><td>${RN[x.round]}</td><td>${x.type === 'ox' ? '○×' : 'A〜D'}</td><td><b>${lab(x.correct)}</b></td><td>${x.limit ? x.limit + '秒' : '手動'}</td>
+    + box(`登録済み（${list.length}問）`, list.length ? `<div class="scroll"><table class="tbl"><tr><th>No.</th><th>タイトル</th><th>ラウンド</th><th>形式</th><th>正解</th><th>状態</th><th></th></tr>
+      ${list.map(([k, x]) => `<tr><td>${x.no}</td><td><b>${esc(x.title || '')}</b>${x.video ? ` <span class="hint">🎬 ${esc(x.video.length > 40 ? x.video.slice(0, 40) + '…' : x.video)}</span>` : ''}</td><td>${RN[x.round]}</td><td>${x.type === 'ox' ? '○×' : 'A〜D'}</td><td><b>${lab(x.correct)}</b></td>
         <td>${S.questions?.[k] ? (S.questions[k].graded ? '採点済' : '出題済') : '<span class="muted">未出題</span>'}</td>
         <td>${b('qedit', '編集', `data-q="${k}"`)} ${b('qdel', '削除', `data-q="${k}"`, 'warn')}</td></tr>`).join('')}</table></div>` : '<p class="muted">まだありません</p>')
     + minorQBox();
@@ -178,7 +177,7 @@ function pgRules() {
 
 // ===== 準備：配点・設定 =====
 const CFG_LABEL = {
-  r1Max: ['個人戦', 'すぐ正解したときの得点'], r1Min: ['個人戦', '制限時間ぎりぎりで正解したときの得点'], limitSec: ['個人戦', '制限時間の初期値（秒）'],
+  r1Max: ['個人戦', '出題直後に正解したときの得点'], r1Step: ['個人戦', '何秒ごとに1点減るか'], r1Min: ['個人戦', '一番低い得点（正解ならこれより下がらない）'], limitSec: ['個人戦', '（使っていません）'],
   teamSize: ['チーム', 'チームの定員'], teamRankPts: ['チーム戦', 'チーム順位ごとの得点（1位から、カンマ区切り）'], pickCount: ['NASA', '選ぶ道具の数'], nasaPer: ['NASA', '正解の道具を1個当てるごとの得点（チーム全員に）'],
   spotExtra: ['間違い探し', '間違い探し：〇の上限＝正解数＋この数'], spotRadius: ['間違い探し', '間違い探し：正解判定の半径（画像の幅に対する割合）'],
   giftMul: ['R3', 'ゲーム内得点にかける倍率'], giftTurnSec: ['R3', '1手の制限時間（秒）'],
@@ -188,7 +187,7 @@ const CFG_LABEL = {
   showRank: ['表示', '参加者の結果画面に「現在◯位」を出す'], testMode: ['テスト', 'テストモード（参加者画面に「ログイン画面に戻る」ボタンを出す）'],
 };
 function pgCfg() {
-  const HIDE = ['spotExtra', 'spotRadius', 'giftMul', 'giftTurnSec', 'teamRankPts', 'r4WrongZero'];   // ページから外したゲームの設定
+  const HIDE = ['limitSec', 'spotExtra', 'spotRadius', 'giftMul', 'giftTurnSec', 'teamRankPts', 'r4WrongZero'];   // ページから外したゲームの設定
   const rows = Object.keys(CFG_DEFAULT).filter(k => !HIDE.includes(k)).map(k => {
     const [g, t] = CFG_LABEL[k] || ['', k], v = S.cfg[k];
     const input = typeof CFG_DEFAULT[k] === 'boolean' ? `<label class="chk"><input type="checkbox" id="cfg_${k}" ${v ? 'checked' : ''}> ON</label>`
@@ -226,7 +225,7 @@ function questionPanel(rounds) {
   const max = Math.max(1, ...Object.values(dist)), n = Object.keys(ans).length;
   const state = q.open ? 'open' : q.graded ? 'graded' : 'closed';
   const steps = `<div class="steps">
-    ${step(1, '出題中', q.open ? (q.limit ? `制限時間で自動的に締め切ります（残り ${timer(q.startAt + q.limit * 1000)} 秒）` : '制限時間なし。全員答えたら締め切ってください') : '締め切りました', q.open ? b('qclose', '今すぐ締め切る', `data-q="${qid}"`, 'warn') : '', q.open ? 'now' : 'done')}
+    ${step(1, '出題中', q.open ? (q.closeAt ? 'まもなく締め切ります…' : `制限時間なし。動画が終わった・全員が答えたなどのタイミングで「締め切る」を押してください（その時点で選んでいる回答で確定）。いま正解すると ${r1Score(db.now() - q.startAt, S.cfg)} 点`) : '締め切りました', q.open ? b('qclose', '締め切る', `data-q="${qid}"`, 'warn') : '', q.open ? 'now' : 'done')}
     ${step(2, '採点して、スマホに結果を表示', '正解の人のスマホに「Correct!」と得点が出ます。', state === 'closed' ? b('qgrade', '✅ 採点する', `data-q="${qid}"`, 'main big') : state === 'graded' ? `<span class="ok">✓ 採点済み</span> ${b('qgrade', 'やり直す', `data-q="${qid}"`)}` : '', state === 'closed' ? 'now' : state === 'graded' ? 'done' : '')}
     ${step(3, '次の問題へ', '下のリストから次の問題の「出題」を押します。', '', state === 'graded' ? 'now' : '')}</div>`;
   let res = '';
@@ -246,9 +245,9 @@ function questionList(rounds) {
   const ql = S.secret?.qlist || {}, qs = S.questions || {};
   const list = Object.entries(ql).filter(([, x]) => rounds.includes(x.round)).sort((a, b) => a[1].no - b[1].no);
   if (!list.length) return box('問題リスト', `<p class="muted">このラウンドの問題がまだありません。${b('go', '問題リストへ', 'data-p="q"')}</p>`);
-  return box('出題する問題', `<div class="scroll"><table class="tbl"><tr><th>No.</th><th>タイトル</th><th>ラウンド</th><th>形式</th><th>正解</th><th>制限時間</th><th>状態</th><th></th></tr>
+  return box('出題する問題', `<div class="scroll"><table class="tbl"><tr><th>No.</th><th>タイトル</th><th>ラウンド</th><th>形式</th><th>正解</th><th>状態</th><th></th></tr>
     ${list.map(([k, x]) => { const live = qs[k], cur = S.state?.qid === k;
-      return `<tr class="${cur ? 'sel' : ''}"><td>${x.no}</td><td><b>${esc(x.title || '')}</b></td><td>${RN[x.round]}</td><td>${x.type === 'ox' ? '○×' : 'A〜D'}</td><td>${lab(x.correct)}</td><td>${x.limit ? x.limit + '秒' : '手動'}</td>
+      return `<tr class="${cur ? 'sel' : ''}"><td>${x.no}</td><td><b>${esc(x.title || '')}</b></td><td>${RN[x.round]}</td><td>${x.type === 'ox' ? '○×' : 'A〜D'}</td><td>${lab(x.correct)}</td>
         <td>${!live ? '<span class="muted">未出題</span>' : live.open ? '🟢 出題中' : live.graded ? '<span class="ok">採点済</span>' : '締切'}</td>
         <td>${b('qstart', live ? 'もう一度出題' : '▶ 出題', `data-q="${k}"`, live ? '' : 'main')}</td></tr>`; }).join('')}</table></div>`);
 }
@@ -789,7 +788,7 @@ const ACT = {
   phase: el => setState({ phase: el.dataset.p, result: null }),
 
   async qsave() {
-    const round = +val('f_round'), type = val('f_type'), correct = val('f_cor'), limit = Math.max(0, +val('f_limit') || 0);
+    const round = +val('f_round'), type = val('f_type'), correct = val('f_cor'), limit = 0;
     if (type === 'ox' && !['O', 'X'].includes(correct)) return alert('○×の問題は、正解を ○ か × にしてください');
     if (type === 'abcd' && !['A', 'B', 'C', 'D'].includes(correct)) return alert('A〜Dの問題は、正解を A〜D から選んでください');
     const data = { round, type, correct, limit, title: val('f_title') || null, video: val('f_video') || null, choices: null };
@@ -814,10 +813,10 @@ const ACT = {
     if (S.questions?.[qid] && !confirm('もう一度出題すると、この問題の回答と得点はリセットされます。よいですか？')) return;
     await db.set('answers/' + qid, null); await db.set('results/' + qid, null);
     await setPoints(qid, {});
-    await db.set('questions/' + qid, { no: x.no, round: x.round, type: x.type, limit: x.limit, open: true, startAt: TS });
+    await db.set('questions/' + qid, { no: x.no, round: x.round, type: x.type, limit: 0, open: true, startAt: TS });
     await setState({ phase: 'quiz', qid, result: null });
   },
-  qclose: el => db.update('questions/' + el.dataset.q, { open: false }),
+  qclose: el => db.update('questions/' + el.dataset.q, { closeAt: db.now() + 1500 }),   // 1.5秒後に締切（その間にスマホが選択中の回答を確定）
   async qgrade(el) {
     const qid = el.dataset.q, q = S.questions[qid], correct = S.secret?.qlist?.[qid]?.correct;
     if (!correct) return alert('正解が登録されていません');
@@ -1149,8 +1148,10 @@ setInterval(async () => {
   if (busy) return; busy = true;
   try {
     const st = S.state || {}, now = db.now();
-    for (const [qid, q] of Object.entries(S.questions || {}))
+    for (const [qid, q] of Object.entries(S.questions || {})) {
       if (q.open && q.limit && now > q.startAt + q.limit * 1000 + 1500) await db.update('questions/' + qid, { open: false });
+      else if (q.open && q.closeAt && now > q.closeAt) await db.update('questions/' + qid, { open: false });
+    }
     if (st.toolOpen && now > st.toolEndAt) await setState({ toolOpen: false });
     if (st.spotOpen && now > st.spotEndAt) await setState({ spotOpen: false });
     for (const [tid, r] of Object.entries(st.lineRun || {})) if (r.open && now > r.endAt) await setState({ [`lineRun/${tid}/open`]: false });

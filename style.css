@@ -674,3 +674,8 @@ body.player .tile .nm { font-size: 10px; letter-spacing: .02em; }
 .proj.pquiz .pchips { min-height: 0; max-height: 11vh; gap: 6px; }
 .proj.pquiz .pchip { font-size: clamp(13px, 1.1vw, 18px); padding: 4px 12px 4px 6px; }
 .proj.pquiz .pchip.first { font-size: clamp(15px, 1.3vw, 21px); }
+
+.nowpts { display: flex; align-items: baseline; justify-content: center; gap: 8px; margin: 4px auto 14px; width: max-content; padding: 6px 18px; border-radius: 999px; background: rgba(14, 33, 54, .85); border: 1px solid rgba(214, 178, 106, .6); color: #fff; }
+.nowpts span { font-family: var(--jp); font-size: 12px; letter-spacing: .1em; opacity: .85; }
+.nowpts b { font-family: var(--num); font-weight: 600; font-size: 28px; color: var(--gold2); font-variant-numeric: lining-nums tabular-nums; }
+.nowpts small { font-size: 10px; letter-spacing: .2em; opacity: .8; }

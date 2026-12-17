@@ -2,8 +2,9 @@
 
 // 配点などの初期値（管理者画面の「設定」で変更できる）
 export const CFG_DEFAULT = {
-  r1Max: 10,            // R1: 出題直後に正解したときの得点
-  r1Min: 5,             // R1: 制限時間ぎりぎりで正解したときの得点
+  r1Max: 30,            // 個人戦: 出題直後に正解したときの得点
+  r1Step: 2,            // 個人戦: この秒数ごとに1点ずつ減る
+  r1Min: 1,             // R1: 制限時間ぎりぎりで正解したときの得点
   limitSec: 20,         // R1: 制限時間の初期値（秒）
   teamSize: 5,          // チームの定員
   teamRankPts: [600, 500, 400, 300, 200, 100], // R2: チーム順位ごとの得点（同点は同順位・同点）
@@ -44,9 +45,9 @@ export function ranking(users, points, ctime) {
 }
 
 // R1：早く正解するほど高得点（直線的に減る）
-export function r1Score(ms, limitSec, cfg) {
-  const r = Math.min(Math.max(ms, 0) / (limitSec * 1000), 1);
-  return Math.round(cfg.r1Max - (cfg.r1Max - cfg.r1Min) * r);
+// 個人戦の得点：最高点から r1Step 秒ごとに1点ずつ減る（最低 r1Min 点）
+export function r1Score(ms, cfg) {
+  return Math.max(cfg.r1Min, cfg.r1Max - Math.floor(Math.max(ms, 0) / 1000 / Math.max(0.1, cfg.r1Step)));
 }
 
 // 練習(0)・R1(1) の採点。results[id] = {res:'ok'|'ng'|'none', pts}
@@ -57,7 +58,7 @@ export function gradeNormal(q, userIds, answers, correct, cfg) {
     if (!a) { deltas[id] = 0; results[id] = { res: 'none', pts: 0 }; continue; }
     const ms = a.t - q.startAt;
     const ok = a.c === correct && (!q.limit || ms <= q.limit * 1000 + 1500);
-    const pts = ok && q.round !== 0 ? r1Score(ms, q.limit || cfg.limitSec, cfg) : 0;
+    const pts = ok && q.round !== 0 ? r1Score(ms, cfg) : 0;
     deltas[id] = pts; results[id] = { res: ok ? 'ok' : 'ng', pts, ms };
     if (ok && q.round !== 0) ctimes[id] = ms;
   }
