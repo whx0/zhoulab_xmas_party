@@ -255,23 +255,29 @@ function viewResult() {
 
 // ---- チーム ----
 function viewTeam() {
-  const u = U(), t0 = u.team && S.teams[u.team];
-  const h = hd('Team', title('team'), subOf('team', t('subTeam')));
-  const h2 = h + rtop('team', { n: S.cfg.teamSize });
-  if (!t0) return h2 + `<div class="card lined"><button class="btn light" data-act="mkteam" style="margin-top:4px">Create<small>${t('createSub')}</small></button>
-      <div class="or">or</div><div class="lbl">Join · ${t('joinTeam')}</div>
-      <div class="inline"><div class="field">${ICON.users}<input id="jteam" inputmode="numeric" placeholder="No."></div><button class="btn" data-act="jointeam">Join</button></div></div>` + bottom('');
-  // チーム結成後：見出しを消して「チーム結成！」とチーム番号を大きく
-  const mem = Object.keys(t0.members || {}).sort(), leader = t0.leader === me, noLd = !t0.leader || !t0.members?.[t0.leader];
+  const u = U(), t0 = u.team && S.teams[u.team], N = S.cfg.teamSize;
+  const h = hd(stg('team'), title('team'), subOf('team', t('subTeam')));
   const tm = S.state.teamTimerEnd && S.state.teamTimerEnd > db.now() ? cdBar(S.state.teamTimerStart || S.state.teamTimerEnd - 180000, S.state.teamTimerEnd, 'stick') : '';
+  if (!t0) {   // チームは幹事が先に作っておく。参加者はリーダーのチームを選ぶだけ
+    const ids = Object.keys(S.teams || {}).sort((a, b) => +sid(a) - +sid(b));
+    if (!ids.length) return h + tm + rtop('team', { n: N }) + bottom(waiting('PLEASE WAIT', t('noTeamsYet')));
+    return h + tm + rtop('team', { n: N }) + `<div class="lbl" style="color:#fff;margin:6px 0 8px">${t('teamList')}</div><div class="tlist">${ids.map(tid => {
+      const x = S.teams[tid], n = Object.keys(x.members || {}).length, full = n >= N, ld = x.leader;
+      return `<button class="tpick ${full ? 'full' : ''}" ${full ? 'disabled' : `data-act="jointeam" data-t="${tid}"`}><span class="tn">TEAM<b>${esc(sid(tid))}</b></span>
+        <span class="tl">${x.name ? `<span class="tnm">${esc(x.name)}</span>` : ''}${ld ? `<span class="tld">${ICON.crown}<span class="pid">${esc(sid(ld))}</span>${esc(name(ld))}</span>` : ''}</span>
+        <span class="tc">${full ? t('teamFullTag') : `${n} / ${N}`}</span></button>`; }).join('')}</div>` + bottom('');
+  }
+  // チームに入ったあと：チーム番号を大きく、リーダーはチーム名を決められる
+  const mem = Object.keys(t0.members || {}).sort(), leader = t0.leader === me, noLd = !t0.leader || !t0.members?.[t0.leader];
   return tm + `<div class="paired"><div class="okmark">${ICON.check}</div><div class="title">Team <em>ready!</em></div><div class="pok">${t('teamBig')}</div></div>`
     + `<div class="card lined teambox"><div class="lbl">Team No.</div><div class="tno">${esc(sid(u.team))}</div>
+    ${t0.name ? `<div class="tname">${esc(t0.name)}</div>` : ''}
+    ${leader ? `<div class="inline tnin"><div class="field"><input id="tname" maxlength="20" placeholder="${esc(t('teamNamePh'))}" value="${esc(t0.name || '')}" data-keep></div><button class="btn" data-act="teamname">${t('teamNameSave')}</button></div>` : ''}
     <div class="myrole ${leader ? 'leader' : ''}">${leader ? ICON.crown : ICON.users}${leader ? t('youLeader') : noLd ? t('leaderTBD') : t('youMember')}</div>
-    <div class="lbl" style="color:var(--ink2);margin-top:12px">${mem.length} / ${S.cfg.teamSize} ${t('members')}</div>
+    <div class="lbl" style="color:var(--ink2);margin-top:12px">${mem.length} / ${N} ${t('members')}</div>
     <ul class="mem">${mem.map(k => `<li class="${k === me ? 'me' : ''}">${t0.leader === k ? ICON.crown : ''}<span class="pid">${esc(sid(k))}</span>${esc(name(k))}</li>`).join('')}</ul>
-    <div class="hint" style="color:var(--ink2);font-size:12px">${t('shareNo', { n: esc(sid(u.team)) })}</div>
-    <button class="link" data-act="leaveteam" style="margin-top:6px">${t('leave')}</button></div>`
-    + `<div style="margin-top:14px">${rtop('team', { n: S.cfg.teamSize })}</div>` + bottom(waiting('PLEASE WAIT', t('teamWait')));
+    ${leader ? '' : `<button class="link" data-act="leaveteam" style="margin-top:6px">${t('leave')}</button>`}</div>`
+    + `<div style="margin-top:14px">${rtop('team', { n: N })}</div>` + bottom(waiting('PLEASE WAIT', t('teamWait')));
 }
 
 // ---- ペア ----
@@ -514,9 +520,14 @@ const ACT = {
     await db.set('teams/' + tid, { members: { [me]: true } });          // リーダーは幹事が決める
     await db.set(`users/${me}/team`, tid);
   },
-  async jointeam() {
-    const tid = tkey(val('jteam')); if (!tid) return flash(t('errTeamNo'));
+  async teamname() {
+    const u = U(); if (!u.team || S.teams[u.team]?.leader !== me) return;
+    await db.set(`teams/${u.team}/name`, (val('tname') || '').trim().slice(0, 20) || null);
+  },
+  async jointeam(el) {
+    const tid = el?.dataset?.t || tkey(val('jteam')); if (!tid) return flash(t('errTeamNo'));
     const r = await db.txn('teams/' + tid, cur => {
+      if (!cur) return;                       // そのチームはない
       const m = cur.members || {};
       if (Object.keys(m).length >= S.cfg.teamSize) return;
       m[me] = true; cur.members = m; return cur;

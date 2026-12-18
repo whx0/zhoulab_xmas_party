@@ -47,7 +47,13 @@ const T = {
   rankNow: { ja: '現在 {n} 位', en: 'Now #{n}', zh: '目前第 {n} 名' },
   teamPoints: { ja: 'チームの得点', en: 'Team points', zh: '团队得分' },
   // ---- チーム ----
-  subTeam: { ja: 'チームを作る、または番号で参加', en: 'Create a team, or join with a team number', zh: '创建队伍，或输入队伍编号加入' },
+  subTeam: { ja: 'リーダーのチームに参加しよう', en: 'Join a leader’s team', zh: '加入队长的队伍' },
+  teamList: { ja: '参加できるチーム', en: 'Teams you can join', zh: '可加入的队伍' },
+  noTeamsYet: { ja: 'チームを準備中です。少し待ってください', en: 'Teams are being prepared. Please wait', zh: '队伍准备中，请稍候' },
+  teamFullTag: { ja: '満員', en: 'Full', zh: '已满' },
+  teamName: { ja: 'チーム名', en: 'Team name', zh: '队名' },
+  teamNamePh: { ja: 'チーム名を決めよう（リーダーが入力）', en: 'Name your team (leader)', zh: '给队伍起名（队长输入）' },
+  teamNameSave: { ja: '決定', en: 'Save', zh: '确定' },
   createSub: { ja: 'チームを作る', en: 'Create a team', zh: '创建队伍' },
   joinTeam: { ja: '参加するチームの番号', en: 'Team number to join', zh: '要加入的队伍编号' },
   members: { ja: '人', en: 'members', zh: '人' },
@@ -146,9 +152,9 @@ const R = {
     zh: ['题目会显示在大屏幕上。', '从A〜D中选一个并点击“确定”。每题只能答一次，不能更改。', '越快答对得分越高（从{max}分开始，每{step}秒减1分，最低{min}分）。答错得0分。', '即使没有点“确定”，截止时所选的答案也会自动提交。'],
   },
   team: {
-    ja: ['1人が「作成」を押すとチーム番号が表示されます。リーダーは幹事が決めます。', '他のメンバーはその番号を入力して参加します。定員は{n}人。', '日本人と留学生がそれぞれ2人以上になるようにしましょう。'],
-    en: ['One person presses Create to get a team number. The host will choose the leader.', 'Others join by entering that number. Up to {n} members.', 'Try to include at least 2 Japanese and 2 international members.'],
-    zh: ['一人点击“创建”后会显示队伍编号。队长由主持人指定。', '其他成员输入该编号加入，每队最多{n}人。', '请让日本学生和留学生各至少2人。'],
+    ja: ['下のチーム（リーダー）から1つ選んで「参加」を押してください。', '1チーム{n}人までです。'],
+    en: ['Choose a team (leader) below and press Join.', 'Up to {n} members per team.'],
+    zh: ['从下面选择一个队伍（队长），点击“加入”。', '每队最多{n}人。'],
   },
   nasa: {
     ja: ['無人の大自然でサバイバル！持っていく道具を{n}個選びます。', '各自のスマホでメモしながらチームで話し合い、リーダーがチームの{n}個を提出します。', 'サバイバル番組「ALONE」の上位者が実際に持っていった道具が正解。チームで当てた数に応じて、全員に得点が入ります。'],

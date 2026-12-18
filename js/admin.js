@@ -287,16 +287,18 @@ function pgTeam() {
   const noTeam = uids().filter(k => !us[k].team || !teams[us[k].team]);
   const noLeader = Object.keys(teams).filter(t => !teams[t].leader || !teams[t].members?.[teams[t].leader]);
   const tOn = st.teamTimerEnd && st.teamTimerEnd > now;
-  return head('チーム作り', '参加者が自分でチームを作ります。1人が「Create」でチームを作ると番号が出るので、他の人はその番号を入力して参加します。<br><b>リーダーは幹事が決めます</b>（下の表で選ぶ）。アナウンス例：「日本人と留学生が2人ずつ以上になるように」')
-    + `<div class="steps">${step(1, '参加者の画面を「チーム作り」にする', '', phaseBtn('team'), S.state?.phase === 'team' ? 'done' : 'now')}
-      ${step(2, 'タイマー（参加者のスマホと投影画面に出ます）', `時間 <input id="teammin" class="s" type="number" step="0.5" value="${L.teamMin ?? 3}" data-keep> 分${tOn ? `　🟢 残り ${timer(st.teamTimerEnd)} 秒` : ''}　${projBtns('team')}`,
+  return head('チーム作り', '<b>先に幹事がリーダーを決めてチームを作ります</b>（チーム名も付けられます）。そのあと参加者の画面を「チーム作り」にすると、参加者はリーダーのチームを選んで参加します。リーダーはスマホでチーム名を決めることもできます。')
+    + `<div class="steps">${step(1, 'リーダーを決めてチームを作る（参加者に見せる前に）', `リーダーのID <input id="newld" style="width:14em" placeholder="例：03, 07, 12" data-keep>　チーム名（任意） <input id="newtn" style="width:10em" data-keep>
+        <br><span class="hint">IDをカンマ区切りで入れると、まとめて作れます（チーム名は1チームのときだけ）。チーム番号は作った順に 1, 2, 3…</span>`, b('teamnew', '＋ チームを作る', '', 'main'), Object.keys(teams).length ? 'done' : 'now')}
+      ${step(2, '参加者の画面を「チーム作り」にする', '参加者のスマホに、チーム番号・リーダー・人数の一覧が出て、選ぶだけで参加できます。', phaseBtn('team'), S.state?.phase === 'team' ? 'done' : Object.keys(teams).length ? 'now' : '')}
+      ${step(3, 'タイマー（参加者のスマホと投影画面に出ます）', `時間 <input id="teammin" class="s" type="number" step="0.5" value="${L.teamMin ?? 3}" data-keep> 分${tOn ? `　🟢 残り ${timer(st.teamTimerEnd)} 秒` : ''}　${projBtns('team')}`,
         tOn ? b('teamtimer', '⏹ 止める', 'data-v="0"', 'warn') : b('teamtimer', '▶ タイマー開始', 'data-v="1"', 'main'), tOn ? 'now' : '')}
-      ${step(3, 'チームごとにリーダーを決める', noLeader.length ? `リーダー未定：チーム${noLeader.map(sid).join('、')}` : '<span class="ok">全チーム決定済み</span>', '', noLeader.length ? 'now' : 'done')}</div>`
+      ${noLeader.length ? step('!', 'リーダーが決まっていないチームがあります', `チーム${noLeader.map(sid).join('、')}（下の表で選んでください）`, '', 'now') : ''}</div>`
     + `<div class="kpis">${kpi('チーム数', Object.keys(teams).length)}${kpi('まだチームがない人', noTeam.length)}${kpi('リーダー未定', noLeader.length)}</div>`
-    + box('チーム一覧・リーダーを決める', Object.keys(teams).length ? `<div class="scroll"><table class="tbl"><tr><th>チーム</th><th>人数</th><th>リーダー</th><th>メンバー</th></tr>
+    + box('チーム一覧（チーム名・リーダーの変更、削除）', Object.keys(teams).length ? `<div class="scroll"><table class="tbl"><tr><th>チーム</th><th>チーム名</th><th>人数</th><th>リーダー</th><th>メンバー</th><th></th></tr>
       ${Object.entries(teams).sort((a, b) => +sid(a[0]) - +sid(b[0])).map(([tid, t]) => { const mem = Object.keys(t.members || {}).sort();
-        return `<tr><td>${tb(tid)}</td><td>${mem.length}</td><td><select data-leader="${tid}"><option value="">— 未定 —</option>${mem.map(k => `<option value="${k}" ${t.leader === k ? 'selected' : ''}>👑 ${esc(sid(k))} ${esc(name(k))}</option>`).join('')}</select></td>
-          <td>${mem.map(k => (t.leader === k ? '👑' : '') + who(k)).join('　')}</td></tr>`; }).join('')}</table></div>` : '<p class="muted">まだありません</p>')
+        return `<tr><td>${tb(tid)}</td><td><input data-tname="${tid}" value="${esc(t.name || '')}" placeholder="—" style="width:9em"></td><td>${mem.length}</td><td><select data-leader="${tid}"><option value="">— 未定 —</option>${mem.map(k => `<option value="${k}" ${t.leader === k ? 'selected' : ''}>👑 ${esc(sid(k))} ${esc(name(k))}</option>`).join('')}</select></td>
+          <td>${mem.map(k => (t.leader === k ? '👑' : '') + who(k)).join('　')}</td><td>${b('teamdel', '削除', `data-t="${tid}"`, 'warn')}</td></tr>`; }).join('')}</table></div>` : '<p class="muted">まだありません</p>')
     + box('チームの定員', `<div class="rowf">1チーム <input id="teamsize" class="s" type="number" min="1" value="${S.cfg.teamSize}" data-keep> 人まで ${b('teamsize', '変更', '', 'main')}
       <span class="hint">参加人数 ${uids().length} 人 → ${S.cfg.teamSize} 人ずつなら ${Math.ceil(uids().length / Math.max(1, S.cfg.teamSize))} チーム</span></div>`)
     + box('まだチームがない人', noTeam.length ? noTeam.map(who).join('　') : '<span class="ok">全員そろいました</span>')
@@ -403,6 +405,7 @@ function giftCard(pid, g, n) {
 // ===== 本番：おでこ整列 =====
 const teamIds = () => Object.keys(S.teams || {}).sort((a, b) => +sid(a) - +sid(b));
 const teamNums = tid => Object.keys(S.teams?.[tid]?.members || {}).map(k => ({ k, n: S.line?.nums?.[k] })).filter(x => x.n != null).sort((a, b) => lineVal(a.n) - lineVal(b.n));
+const tname = tid => S.teams?.[tid]?.name ? `<span class="ptname">${esc(S.teams[tid].name)}</span>` : '';
 const teamGenre = tid => { const n = teamNums(tid)[0]?.n; return n == null ? null : isEmojiNum(n) ? lineGenre(n.g) : S.cfg.lineEmoji ? lineGenre('num') : null; };
 function pickGenre(tid) {
   if (L.lineGenre) return L.lineGenre;
@@ -590,7 +593,7 @@ function projTeam() {
   const clock = st.teamTimerEnd ? (st.teamTimerEnd > now ? `<div class="pclock" data-pclock="${st.teamTimerEnd}"></div>` : `<div class="pclock up">TIME UP</div>`) : '';
   return `<div class="ph"><div class="pe">${esc(stageOf('team'))}</div><div class="pt">${titleOf('team')}</div><div class="ps">チーム作り · 組队</div></div>${clock}
     <div class="pteams">${ids.map(tid => { const t = teams[tid], mem = Object.keys(t.members || {}).sort(), ld = t.leader && t.members?.[t.leader] ? t.leader : null;
-      return `<div class="pteam"><div class="pn">TEAM <b>${esc(sid(tid))}</b><span class="pcnt2">${mem.length} / ${S.cfg.teamSize}</span></div>
+      return `<div class="pteam"><div class="pn">TEAM <b>${esc(sid(tid))}</b><span class="pcnt2">${mem.length} / ${S.cfg.teamSize}</span></div>${tname(tid)}
         <div class="pleader">${ld ? `${ICON.crown}<span>${esc(sid(ld))}</span>${esc(name(ld))}` : '<i>Leader —</i>'}</div>
         <div class="pmem">${mem.filter(k => k !== ld).map(k => `<span>${esc(sid(k))} ${esc(name(k))}</span>`).join('')}</div></div>`; }).join('')}</div>`;
 }
@@ -603,7 +606,7 @@ function projNasa() {
   const item = (i, cls = '') => `<div class="pitem ${cls}"><img src="${assets[i]?.data || ''}" alt=""><span>${esc(assets[i]?.label || String(i + 1))}</span></div>`;
   const hits = teamToolScores(), ids = Object.keys(S.teams || {}).sort((a, b) => +sid(a) - +sid(b));
   return head0 + `<div class="pok"><div class="plab">CORRECT ITEMS · 正解の道具</div><div class="pitems pgrid" style="--cols:${Math.max(1, Math.ceil(ok.length / 2))}">${ok.map(i => item(i, 'ok')).join('')}</div></div>`
-    + (show >= 2 ? `<div class="pnasa">${ids.map(tid => `<div class="pnrow"><div class="pn">TEAM <b>${esc(sid(tid))}</b><div class="phit"><b>${tteam[tid] ? hits[tid] : '—'}</b> / ${S.cfg.pickCount}</div></div>
+    + (show >= 2 ? `<div class="pnasa">${ids.map(tid => `<div class="pnrow"><div class="pn">TEAM <b>${esc(sid(tid))}</b>${tname(tid)}<div class="phit"><b>${tteam[tid] ? hits[tid] : '—'}</b> / ${S.cfg.pickCount}</div></div>
       <div class="pitems sm">${toArr(tteam[tid]).map(i => item(i, +tp[i] > 0 ? 'ok' : 'ng')).join('') || '<span class="pnone">—</span>'}</div></div>`).join('')}</div>` : '');
 }
 // ---- 最終順位の投影（下から1人ずつ発表） ----
@@ -630,7 +633,7 @@ function projLine() {
   const clock = open ? `<div class="pclock" data-pclock="${r.endAt}"></div>` : r.startAt ? `<div class="pclock up">TIME UP</div>` : r.dealAt ? `<div class="pclock up">READY</div>` : '';
   const hs = teamHints(tid);
   const gn = teamGenre(tid);
-  return head0 + `<div class="pbigteam">TEAM <b>${esc(sid(tid))}</b></div>` + (gn ? `<div class="pgenre">${gn.icon} ${esc(gn.en)}<small>${esc(gn.ja)} · ${esc(gn.zh)}</small></div>` : '') + clock
+  return head0 + `<div class="pbigteam">TEAM <b>${esc(sid(tid))}</b></div>${tname(tid)}` + (gn ? `<div class="pgenre">${gn.icon} ${esc(gn.en)}<small>${esc(gn.ja)} · ${esc(gn.zh)}</small></div>` : '') + clock
     + `<div class="phints">${hint && hs.length ? hs.slice(0, hint).map((h, i) => `<div class="phint"><span>${i + 1}</span><div>${esc(h.en)}<small>${esc(h.ja)}　/　${esc(h.zh)}</small></div></div>`).join('') : '<div class="pnone">HINT —</div>'}</div>`;
 }
 function projMinor() {
@@ -751,6 +754,11 @@ async function botDel() {
   const maxT = Math.max(0, ...Object.keys(S.teams || {}).filter(t => up[`teams/${t}`] !== null).map(t => +sid(t)));
   await db.update('meta', { userCounter: maxU, teamCounter: maxT });
 }
+// リーダーを変える（チームにいない人を選んだら、その人をチームに入れる）
+async function setLeader(tid, k) {
+  if (k && !S.teams?.[tid]?.members?.[k]) { const old = users()[k]?.team; if (old && old !== tid && S.teams?.[old]) await teamRemove(k); await db.set(`teams/${tid}/members/${k}`, true); await db.set(`users/${k}/team`, tid); }
+  await db.set(`teams/${tid}/leader`, k);
+}
 async function teamRemove(k) {
   const old = users()[k]?.team; if (!old) return;
   await db.txn('teams/' + old, cur => { delete (cur.members || {})[k]; const rest = Object.keys(cur.members || {}).sort(); if (!rest.length) return null; if (cur.leader === k) cur.leader = null; return cur; });
@@ -861,6 +869,26 @@ const ACT = {
   itclear: () => confirm('アイテムの設定を消しますか？') && db.set('r4items', null),
 
   mteam: async () => { const k = ukey(val('mt_u')), t = tkey(val('mt_t')); if (!k || !users()[k] || !t) return alert('IDかチーム番号が正しくありません'); await teamAdd(t, k); },
+  async teamnew() {
+    const ids = String(val('newld') || '').split(/[,、\s]+/).map(x => x.trim()).filter(Boolean).map(ukey);
+    if (!ids.length) return alert('リーダーのIDを入れてください');
+    const bad = ids.filter(k => !users()[k]); if (bad.length) return alert('そのIDの参加者がいません：' + bad.map(sid).join(', '));
+    const nm = ids.length === 1 ? (val('newtn') || '').trim().slice(0, 20) : '';
+    const t0 = (await db.txn('meta/teamCounter', c => (c || 0) + ids.length, true)) - ids.length;
+    for (const [i, k] of ids.entries()) {
+      const old = users()[k].team; if (old && S.teams?.[old]) await teamRemove(k);
+      const tid = 't' + (t0 + i + 1);
+      await db.set('teams/' + tid, { leader: k, members: { [k]: true }, ...(nm ? { name: nm } : {}) });
+      await db.set(`users/${k}/team`, tid);
+    }
+    for (const id of ['newld', 'newtn']) { const x = document.getElementById(id); if (x) x.value = ''; }
+  },
+  async teamdel(el) {
+    const tid = el.dataset.t, t = S.teams?.[tid]; if (!t) return;
+    if (!confirm(`チーム${sid(tid)}を削除しますか？（メンバーはチームなしに戻ります）`)) return;
+    const up = { [`teams/${tid}`]: null }; for (const k of Object.keys(t.members || {})) up[`users/${k}/team`] = null;
+    await db.update('', up);
+  },
   teamtimer: el => { const n = db.now(); return setState(el.dataset.v === '1' ? { teamTimerStart: n, teamTimerEnd: n + (+val('teammin') || 3) * 60000 } : { teamTimerEnd: null }); },
   nasashow: el => setState({ nasaShow: +el.dataset.v }),
   finshow: () => setState({ finalShow: !S.state?.finalShow }),
@@ -1133,7 +1161,8 @@ app.addEventListener('input', e => {        // 入力中の時間は再描画で
 app.addEventListener('change', e => {
   if (e.target.id === 'spotteam') { L.spotTeam = e.target.value; render(); }
   if (e.target.id === 'vfolder' || e.target.id === 'vfiles') loadVideos([...e.target.files]);
-  if (e.target.dataset?.leader) db.set(`teams/${e.target.dataset.leader}/leader`, e.target.value || null);
+  if (e.target.dataset?.leader) setLeader(e.target.dataset.leader, e.target.value || null);
+  if (e.target.dataset?.tname) db.set(`teams/${e.target.dataset.tname}/name`, e.target.value.trim().slice(0, 20) || null);
   if (e.target.id === 'linegenre') L.lineGenre = e.target.value;
   if (e.target.id === 'mnames') db.set('minor/showNames', e.target.checked);
 });

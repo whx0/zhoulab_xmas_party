@@ -6,7 +6,7 @@ export const CFG_DEFAULT = {
   r1Step: 2,            // 個人戦: この秒数ごとに1点ずつ減る
   r1Min: 1,             // R1: 制限時間ぎりぎりで正解したときの得点
   limitSec: 20,         // R1: 制限時間の初期値（秒）
-  teamSize: 5,          // チームの定員
+  teamSize: 7,          // チームの定員
   teamRankPts: [600, 500, 400, 300, 200, 100], // R2: チーム順位ごとの得点（同点は同順位・同点）
   pickCount: 10,        // R2: 選ぶ道具の数
   nasaPer: 5,           // NASA：正解の道具を1個当てるごとの得点（チーム全員に）
