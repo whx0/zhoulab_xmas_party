@@ -189,6 +189,8 @@ const R = {
 
 export const RULE_KEYS = [['lobby', '受付・待機'], ['practice', '練習問題'], ['solo', '個人戦'], ['team', 'チーム作り'], ['nasa', 'チーム戦・NASAゲーム'], ['line', 'チーム戦・おでこ整列'], ['minor', '少数決サバイバル']];
 // 見出しの初期値（管理画面で変更できる）
+// 見出しの上の小さいラベル（ステージ名）。「見出し・ルール」で変更できる
+export const STAGE_DEFAULT = { practice: 'Practice', solo: 'Game 1', team: 'Team Building', nasa: 'Game 2', line: 'Game 3', minor: 'Game 4', final: 'Final Game', spot: 'Team Game', lobby: 'Welcome' };
 export const TITLE_DEFAULT = { practice: 'Question No.{no}', solo: 'Question No.{no}', team: 'Make a Team', pair: 'Find a Partner', nasa: 'Survival Kit', spot: 'Find the Difference', gift: 'Present Game', line: 'Forehead Lineup', minor: 'Minority Wins', final: 'All or Nothing' };
 export const RULES_DEFAULT = R;
 const fill = (s, v) => s.replace(/\{(\w+)\}/g, (_, k) => v?.[k] ?? '');

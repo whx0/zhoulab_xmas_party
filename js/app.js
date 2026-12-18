@@ -2,7 +2,7 @@
 import { db, TS, MOCK, auth } from './db.js';
 import { CFG_DEFAULT, toArr, sum, other, remaining, ranking, giftSet, giftPick, giftAuto, lineGenre, r1Score } from './logic.js';
 import { esc, patch, fmtSec, fmtN, sid, ukey, tkey, ICON, wreathHTML, ornamentHTML, BG_HTML } from './ui.js';
-import { LANGS, TITLE_DEFAULT, t as tr, rules as rl } from './i18n.js';
+import { LANGS, TITLE_DEFAULT, STAGE_DEFAULT, t as tr, rules as rl } from './i18n.js';
 
 const stage = document.querySelector('.stage');
 stage.insertAdjacentHTML('afterbegin', BG_HTML);
@@ -82,6 +82,9 @@ function title(key, vars = {}) {
   const w = esc(raw).split(' ').filter(Boolean);
   return w.length > 1 ? w.slice(0, -1).join(' ') + ' <em>' + w[w.length - 1] + '</em>' : (w[0] || '');
 }
+// ステージ名（見出しの上の小さいラベル）：見出し・ルールで設定したもの → 初期値（Game 1 など）
+function stg(key) { const v = S.rules?.[key]?.stage; return esc(v || STAGE_DEFAULT[key] || ''); }
+const italLast = raw => { const w = esc(raw).split(' ').filter(Boolean); return w.length > 1 ? w.slice(0, -1).join(' ') + ' <em>' + w[w.length - 1] + '</em>' : (w[0] || ''); };
 function subOf(key, def) { const o = S.rules?.[key] || {}; const v = o['sub_' + lang] || o.sub_ja; return v ? esc(v) : def; }
 const hd = (eyebrow, title, sub = '') => `<div class="hd"><div class="eyebrow">${eyebrow}</div><div class="title">${title}</div>${sub ? `<div class="sub">${sub}</div>` : ''}</div>`;
 const waiting = (en, jp = '') => `<div class="waiting"><div class="dm"><i></i><i></i><i></i></div><div class="en">${en}</div>${jp ? `<div class="jp">${jp}</div>` : ''}</div>`;
@@ -171,14 +174,14 @@ function choiceEl(q, c, on, small = false) {
 }
 const qRule = q => q.round === 4 ? 'final' : q.round === 0 ? 'practice' : 'solo';
 function qHead(q) {
-  if (q.round === 4) return hd(t('stageFinal'), title('final'), subOf('final', t('subFinal')));
-  if (q.round === 0) return hd(t('stagePractice'), title('practice', { no: q.no ?? '' }), subOf('practice', t('subPractice')));
-  return hd(t('stageSolo'), title('solo', { no: q.no ?? '' }), subOf('solo', t('subSolo')));
+  if (q.round === 4) return hd(stg('final'), title('final'), subOf('final', t('subFinal')));
+  if (q.round === 0) return hd(stg('practice'), title('practice', { no: q.no ?? '' }), subOf('practice', t('subPractice')));
+  return hd(stg('solo'), title('solo', { no: q.no ?? '' }), subOf('solo', t('subSolo')));
 }
 // 個人戦（練習）のルール画面：出題前に管理者が切り替える
 function viewQuizIntro() {
   const k = S.state.intro === 'practice' ? 'practice' : 'solo';
-  return (k === 'practice' ? hd(t('stagePractice'), 'Practice <em>Round</em>', subOf('practice', t('subPractice'))) : hd(t('stageSolo'), 'Solo <em>Round</em>', subOf('solo', t('subSolo'))))
+  return (k === 'practice' ? hd('', italLast(S.rules?.practice?.stage || STAGE_DEFAULT.practice), subOf('practice', t('subPractice'))) : hd('', italLast(S.rules?.solo?.stage || STAGE_DEFAULT.solo), subOf('solo', t('subSolo'))))
     + rtop(k, { max: S.cfg.r1Max, min: S.cfg.r1Min, step: S.cfg.r1Step }) + bottom(waiting('GET READY', t('waitNext')));
 }
 function viewQuestion() {
@@ -228,13 +231,13 @@ function viewResult() {
       + bottom(waiting('WAITING FOR NEXT', t('waitNext2')));
   }
   if (ph === 'tools' && r.hits != null) {
-    return hd(t('stageNasa'), 'Team <em>Result</em>')
+    return hd(stg('nasa'), 'Team <em>Result</em>')
       + wreathHTML(`<div class="lbl">YOUR TEAM GOT</div><div class="big xl" style="font-size:72px">${r.hits}</div><div class="lbl">/ ${S.cfg.pickCount} ${t('hitsLbl')}</div>`, { size: 250 })
       + `<div class="card" style="text-align:center;width:170px;margin:18px auto 0;padding:10px"><div style="font-family:var(--serif);font-size:34px;color:var(--navy)">+${fmtN(r.pts)}</div><div class="lbl" style="font-size:8px">${t('teamPoints')}</div></div>`
       + bottom(waiting('WAITING FOR NEXT', t('waitNext2')));
   }
   if (ph === 'tools' || ph === 'spot') {
-    return hd(ph === 'tools' ? t('stageNasa') : t('stageSpot'), 'Team <em>Result</em>')
+    return hd(ph === 'tools' ? stg('nasa') : t('stageSpot'), 'Team <em>Result</em>')
       + wreathHTML(`<div class="lbl">YOUR TEAM IS</div><em>Rank</em><div class="big xl" style="font-size:72px">${r.rank ?? '-'}</div><div class="lbl">${r.rank ? ordinal(r.rank) + ' PLACE' : ''}</div>`, { size: 250 })
       + `<div class="card" style="text-align:center;width:170px;margin:18px auto 0;padding:10px"><div style="font-family:var(--serif);font-size:34px;color:var(--navy)">+${fmtN(r.pts)}</div><div class="lbl" style="font-size:8px">${t('teamPoints')}</div></div>`
       + bottom(waiting('WAITING FOR NEXT', t('waitNext2')));
@@ -288,7 +291,7 @@ function viewPair() {
 // ---- チーム戦・おでこ整列 ----
 function viewLine() {
   const st = S.state, u = U(), n = S.lineNum, now = db.now();
-  const h = hd(t('stageLine'), title('line'), subOf('line', t('subLine')));
+  const h = hd(stg('line'), title('line'), subOf('line', t('subLine')));
   if (!u.team) return h + rtop('line') + bottom(waiting('NO TEAM', t('noTeam')));
   const r = st.lineRun?.[u.team] || {}, mine = st.lineTeam === u.team;
   if (!r.dealAt || n == null) return h + (mine ? `<div class="alive">${ICON.users}${t('lineYourTurn')}</div>` : '') + rtop('line') + bottom(waiting(mine ? 'YOUR TURN' : 'WAITING', mine ? t('lineReady') : t('lineWaitTeam')));
@@ -322,7 +325,7 @@ async function wake(on) {
 const minorCounts = (res, win) => `<div class="mcount">${['A', 'B'].map(c => `<div class="mc ${win === c ? 'win' : win ? 'lose' : ''}"><span class="ml">${c}</span><b>${res?.[c.toLowerCase()] ?? 0}</b><small>${t('members')}</small></div>`).join('')}</div>`;
 function viewMinor() {
   const m = S.minor || {}, q = m.q, st = S.state, now = db.now(), N = S.cfg.minorRounds;
-  const h = hd(t('stageMinor'), title('minor'), subOf('minor', t('subMinor')));
+  const h = hd(stg('minor'), title('minor'), subOf('minor', t('subMinor')));
   const tag = q ? `<div class="meta"><span class="t">${t('roundOf', { n: q.r, m: N })}</span></div>` : '';
   const res = q && m.res?.[q.rk];
   const outR = m.out?.[me], player = !!m.players?.[me];
@@ -358,7 +361,7 @@ function viewTools() {
   const st = S.state, u = U(), assets = toArr(S.toolAssets), N = S.cfg.pickCount;
   const leader = !!u.team && S.teams[u.team]?.leader === me;
   const open = st.toolOpen && db.now() < (st.toolEndAt || 0);
-  let h = hd(t('stageNasa'), title('nasa'), S.rules?.nasa?.sub_ja ? subOf('nasa', '') : leader ? t('subNasaLeader', { n: N }) : t('subNasaMember', { n: N }));
+  let h = hd(stg('nasa'), title('nasa'), S.rules?.nasa?.sub_ja ? subOf('nasa', '') : leader ? t('subNasaLeader', { n: N }) : t('subNasaMember', { n: N }));
   h += rtop('nasa', { n: N });
   if (!assets.length) return h + bottom(waiting('LOADING'));
   if (open) h += cdBar(st.toolStartAt || st.toolEndAt - 60000, st.toolEndAt, 'stick');

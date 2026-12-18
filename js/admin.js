@@ -3,7 +3,9 @@ import { db, TS, MOCK, auth } from './db.js';
 import { ADMIN_EMAILS } from './config.js';
 import { CFG_DEFAULT, toArr, sum, ranking, gradeNormal, gradeR4, r1Score, rankPoints, toolScore, toolHits, spotCount,
   other, remaining, giftNew, giftAuto, lineDeal, lineDealHard, lineDealEmoji, lineHintsEmoji, LINE_GENRES, lineGenre, isEmojiNum, lineVal, lineShow, lineHints, minorJudge, minorScore } from './logic.js';
-import { RULE_KEYS, RULES_DEFAULT, TITLE_DEFAULT } from './i18n.js';
+import { RULE_KEYS, RULES_DEFAULT, TITLE_DEFAULT, STAGE_DEFAULT } from './i18n.js';
+const stageOf = k => S.rules?.[k]?.stage || STAGE_DEFAULT[k] || '';
+const titleOf = k => { const w = esc(S.rules?.[k]?.title || TITLE_DEFAULT[k] || '').split(' ').filter(Boolean); return w.length > 1 ? w.slice(0, -1).join(' ') + ' <em>' + w[w.length - 1] + '</em>' : (w[0] || ''); };
 import { esc, teamColor, CHOICE_COLORS, compressImage, patch, fmtSec, fmtN, sid, ukey, tkey, ICON } from './ui.js';
 
 const app = document.getElementById('app');
@@ -164,10 +166,12 @@ function drawSpotAdmin() {
 function pgRules() {
   const cur = S.rules || {};
   const text = (k, l) => cur[k]?.[l] != null ? cur[k][l] : (RULES_DEFAULT[k]?.[l] || []).join('\n');
-  return head('見出し・ルール', '参加者のスマホの各ステージに表示される「見出し（大きい英字）」「説明（その下の1行）」「ルール」です。空欄なら初期値が表示されます。ルールは1行が1項目です。<br>'
+  return head('見出し・ルール', '参加者のスマホの各ステージに表示される「ステージ名（見出しの上の小さい文字。Game 1 など）」「見出し（大きい英字）」「説明（その下の1行）」「ルール」です。ステージ名は投影画面にも出ます。空欄なら初期値が表示されます。ルールは1行が1項目です。<br>'
     + '<code>{n}</code> などは設定値に自動で置き換わります：チーム作り・NASAゲーム＝<code>{n}</code>（定員／選ぶ数）、個人戦＝<code>{max}</code> <code>{min}</code>（点数）、少数決＝<code>{n}</code>（ラウンド数）。')
     + RULE_KEYS.map(([k, label]) => box(`${label}${cur[k] ? ' <span class="tb" style="background:var(--gold)">編集済み</span>' : ''}`,
-      (k === 'lobby' ? '' : `<div class="rowf" style="margin-bottom:8px"><label>見出し <input id="rt_${k}" value="${esc(cur[k]?.title || '')}" placeholder="${esc(TITLE_DEFAULT[k] || '')}" style="width:16em" data-keep></label>
+      (k === 'lobby' ? '' : `<div class="rowf" style="margin-bottom:8px"><label>ステージ名 <input id="rg_${k}" value="${esc(cur[k]?.stage || '')}" placeholder="${esc(STAGE_DEFAULT[k] || '')}" style="width:10em" data-keep></label>
+        <span class="hint">空欄＝${esc(STAGE_DEFAULT[k] || '')}</span></div>
+        <div class="rowf" style="margin-bottom:8px"><label>見出し <input id="rt_${k}" value="${esc(cur[k]?.title || '')}" placeholder="${esc(TITLE_DEFAULT[k] || '')}" style="width:16em" data-keep></label>
         <span class="hint">英語がおすすめ（最後の単語が斜体になります）${k === 'solo' || k === 'practice' ? '。{no} は問題番号' : ''}</span></div>
         <div class="rgrid" style="margin-bottom:10px">${[['ja', '説明（日本語）'], ['en', '説明（English）'], ['zh', '説明（中文）']].map(([l, ln]) => `<label><span class="hint">${ln}</span><input id="rs_${k}_${l}" value="${esc(cur[k]?.['sub_' + l] || '')}" placeholder="空欄＝初期値" data-keep></label>`).join('')}</div>`)
       + `<div class="hint" style="margin-bottom:4px">ルール</div><div class="rgrid">${[['ja', '日本語'], ['en', 'English'], ['zh', '中文']].map(([l, ln]) => `<label><span class="hint">${ln}</span>
@@ -499,7 +503,7 @@ function projQuiz() {
   const end = q.limit ? q.startAt + q.limit * 1000 : 0, open = q.open && (!end || now < end);
   const ans = Object.entries(S.answers || {}).sort((a, b) => (a[1].t || 0) - (b[1].t || 0));
   const hasVid = !!videoSrc(ql.video);
-  const label = q.round === 0 ? 'PRACTICE' : q.round === 4 ? 'ALL OR NOTHING' : 'QUESTION';
+  const label = esc(stageOf(q.round === 0 ? 'practice' : q.round === 4 ? 'final' : 'solo')) + ' · Q';
   const chips = ans.map(([k, a], i) => `<span class="pchip ${i === 0 ? 'first' : ''} ${now - (a.t || 0) < 1500 ? 'new' : ''}">${i === 0 ? ICON.crown : ''}<b>${esc(sid(k))}</b>${esc(name(k))}</span>`).join('');
   return `${VID.err ? `<div class="ptop"><span class="pwarn">${esc(VID.err)}</span></div>` : ''}
     <div class="pqhead"><span class="pql">${label} <b>${q.no}</b></span>${open ? '' : '<span class="pql">TIME UP</span>'}</div>
@@ -584,7 +588,7 @@ function loadVideos(list) {
 function projTeam() {
   const st = S.state || {}, teams = S.teams || {}, now = db.now(), ids = Object.keys(teams).sort((a, b) => +sid(a) - +sid(b));
   const clock = st.teamTimerEnd ? (st.teamTimerEnd > now ? `<div class="pclock" data-pclock="${st.teamTimerEnd}"></div>` : `<div class="pclock up">TIME UP</div>`) : '';
-  return `<div class="ph"><div class="pe">TEAM BUILDING</div><div class="pt">Make a <em>Team</em></div><div class="ps">チーム作り · 組队</div></div>${clock}
+  return `<div class="ph"><div class="pe">${esc(stageOf('team'))}</div><div class="pt">${titleOf('team')}</div><div class="ps">チーム作り · 組队</div></div>${clock}
     <div class="pteams">${ids.map(tid => { const t = teams[tid], mem = Object.keys(t.members || {}).sort(), ld = t.leader && t.members?.[t.leader] ? t.leader : null;
       return `<div class="pteam"><div class="pn">TEAM <b>${esc(sid(tid))}</b><span class="pcnt2">${mem.length} / ${S.cfg.teamSize}</span></div>
         <div class="pleader">${ld ? `${ICON.crown}<span>${esc(sid(ld))}</span>${esc(name(ld))}` : '<i>Leader —</i>'}</div>
@@ -593,7 +597,7 @@ function projTeam() {
 // ---- NASAゲームの正解発表 ----
 function projNasa() {
   const st = S.state || {}, show = st.nasaShow || 0, assets = S.toolAssets || [], tp = toArr(S.secret?.toolPts), tteam = S.tools?.team || {};
-  const head0 = `<div class="ph"><div class="pe">TEAM GAME · NASA</div><div class="pt">The <em>Answer</em></div><div class="ps">正解発表 · 公布答案</div></div>`;
+  const head0 = `<div class="ph"><div class="pe">${esc(stageOf('nasa'))}</div><div class="pt">The <em>Answer</em></div><div class="ps">正解発表 · 公布答案</div></div>`;
   if (!show) return head0;
   const ok = assets.map((a, i) => i).filter(i => +tp[i] > 0);
   const item = (i, cls = '') => `<div class="pitem ${cls}"><img src="${assets[i]?.data || ''}" alt=""><span>${esc(assets[i]?.label || String(i + 1))}</span></div>`;
@@ -620,7 +624,7 @@ function projTimer() {
 }
 function projLine() {
   const st = S.state || {}, now = db.now(), tid = st.lineTeam, r = tid ? lineRun(tid) : {}, hint = r.hint || 0;
-  const head0 = `<div class="ph"><div class="pe">TEAM GAME</div><div class="pt">Forehead <em>Lineup</em></div><div class="ps">おでこ整列 · 小さい順に並ぼう</div></div>`;
+  const head0 = `<div class="ph"><div class="pe">${esc(stageOf('line'))}</div><div class="pt">${titleOf('line')}</div><div class="ps">おでこ整列 · 小さい順に並ぼう</div></div>`;
   if (!tid || !S.teams?.[tid]) return head0;
   const open = r.open && now < (r.endAt || 0);
   const clock = open ? `<div class="pclock" data-pclock="${r.endAt}"></div>` : r.startAt ? `<div class="pclock up">TIME UP</div>` : r.dealAt ? `<div class="pclock up">READY</div>` : '';
@@ -631,7 +635,7 @@ function projLine() {
 }
 function projMinor() {
   const m = S.minor || {}, q = m.q, now = db.now(), N = S.cfg.minorRounds, alive = minorAlive();
-  const head0 = `<div class="ph"><div class="pe">${q ? `ROUND ${q.r} / ${N}` : 'SURVIVAL'}</div><div class="pt">Minority <em>Wins</em></div><div class="ps">少数決サバイバル · 少ない方だけが生き残る</div></div>`;
+  const head0 = `<div class="ph"><div class="pe">${esc(stageOf('minor'))}${q ? ` · ROUND ${q.r} / ${N}` : ''}</div><div class="pt">${titleOf('minor')}</div><div class="ps">少数決サバイバル · 少ない方だけが生き残る</div></div>`;
   if (!q) return head0 + `<div class="palive">生き残り <b>${alive.length}</b> 人</div>`;
   const open = q.open && now < q.startAt + q.limit * 1000, res = m.res?.[q.rk], show = q.judged && res;
   const opt = c => { const n = res?.[c.toLowerCase()] ?? 0, win = show && res.win === c, lose = show && res.win && res.win !== c;
@@ -1053,6 +1057,7 @@ const ACT = {
       const sv = (document.getElementById(`rs_${k}_${l}`)?.value || '').trim(); if (sv) out['sub_' + l] = sv;
     }
     const tv = (document.getElementById('rt_' + k)?.value || '').trim(); if (tv) out.title = tv;
+    const gv = (document.getElementById('rg_' + k)?.value || '').trim(); if (gv) out.stage = gv;
     await db.set('rules/' + k, out);
   },
   async rlreset(el) {
