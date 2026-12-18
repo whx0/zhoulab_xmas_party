@@ -48,6 +48,8 @@ const T = {
   teamPoints: { ja: 'チームの得点', en: 'Team points', zh: '团队得分' },
   // ---- チーム ----
   subTeam: { ja: 'リーダーのチームに参加しよう', en: 'Join a leader’s team', zh: '加入队长的队伍' },
+  pickTeam: { ja: 'チームを選んでください', en: 'Choose a team', zh: '请选择队伍' },
+  joinThis: { ja: 'チーム {n} に参加する', en: 'Join team {n}', zh: '加入第 {n} 队' },
   teamList: { ja: '参加できるチーム', en: 'Teams you can join', zh: '可加入的队伍' },
   noTeamsYet: { ja: 'チームを準備中です。少し待ってください', en: 'Teams are being prepared. Please wait', zh: '队伍准备中，请稍候' },
   teamFullTag: { ja: '満員', en: 'Full', zh: '已满' },

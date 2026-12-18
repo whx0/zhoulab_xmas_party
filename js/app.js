@@ -263,9 +263,10 @@ function viewTeam() {
     if (!ids.length) return h + tm + rtop('team', { n: N }) + bottom(waiting('PLEASE WAIT', t('noTeamsYet')));
     return h + tm + rtop('team', { n: N }) + `<div class="lbl" style="color:#fff;margin:6px 0 8px">${t('teamList')}</div><div class="tlist">${ids.map(tid => {
       const x = S.teams[tid], n = Object.keys(x.members || {}).length, full = n >= N, ld = x.leader;
-      return `<button class="tpick ${full ? 'full' : ''}" ${full ? 'disabled' : `data-act="jointeam" data-t="${tid}"`}><span class="tn">TEAM<b>${esc(sid(tid))}</b></span>
+      return `<button class="tpick ${full ? 'full' : ''} ${L.tsel === tid ? 'on' : ''}" ${full ? 'disabled' : `data-act="tsel" data-t="${tid}"`}><span class="tn">TEAM<b>${esc(sid(tid))}</b></span>
         <span class="tl">${x.name ? `<span class="tnm">${esc(x.name)}</span>` : ''}${ld ? `<span class="tld">${ICON.crown}<span class="pid">${esc(sid(ld))}</span>${esc(name(ld))}</span>` : ''}</span>
-        <span class="tc">${full ? t('teamFullTag') : `${n} / ${N}`}</span></button>`; }).join('')}</div>` + bottom('');
+        <span class="tc">${full ? t('teamFullTag') : `${n} / ${N}`}</span>${L.tsel === tid ? `<span class="ck">${ICON.check}</span>` : ''}</button>`; }).join('')}</div>`
+      + bottom(`<button class="btn" data-act="jointeam" ${L.tsel && S.teams[L.tsel] ? `data-t="${L.tsel}"` : 'disabled'}>Join<small>${L.tsel && S.teams[L.tsel] ? t('joinThis', { n: esc(sid(L.tsel)) }) : t('pickTeam')}</small></button>`);
   }
   // チームに入ったあと：チーム番号を大きく、リーダーはチーム名を決められる
   const mem = Object.keys(t0.members || {}).sort(), leader = t0.leader === me, noLd = !t0.leader || !t0.members?.[t0.leader];
@@ -276,8 +277,8 @@ function viewTeam() {
     <div class="myrole ${leader ? 'leader' : ''}">${leader ? ICON.crown : ICON.users}${leader ? t('youLeader') : noLd ? t('leaderTBD') : t('youMember')}</div>
     <div class="lbl" style="color:var(--ink2);margin-top:12px">${mem.length} / ${N} ${t('members')}</div>
     <ul class="mem">${mem.map(k => `<li class="${k === me ? 'me' : ''}">${t0.leader === k ? ICON.crown : ''}<span class="pid">${esc(sid(k))}</span>${esc(name(k))}</li>`).join('')}</ul>
-    ${leader ? '' : `<button class="link" data-act="leaveteam" style="margin-top:6px">${t('leave')}</button>`}</div>`
-    + `<div style="margin-top:14px">${rtop('team', { n: N })}</div>` + bottom(waiting('PLEASE WAIT', t('teamWait')));
+    ${leader ? '' : `<button class="btn light leave" data-act="leaveteam">${ICON.logout}${t('leave')}</button>`}</div>`
+    + bottom(waiting('PLEASE WAIT', t('teamWait')));
 }
 
 // ---- ペア ----
@@ -524,6 +525,7 @@ const ACT = {
     const u = U(); if (!u.team || S.teams[u.team]?.leader !== me) return;
     await db.set(`teams/${u.team}/name`, (val('tname') || '').trim().slice(0, 20) || null);
   },
+  tsel(el) { L.tsel = el.dataset.t; render(); },
   async jointeam(el) {
     const tid = el?.dataset?.t || tkey(val('jteam')); if (!tid) return flash(t('errTeamNo'));
     const r = await db.txn('teams/' + tid, cur => {
