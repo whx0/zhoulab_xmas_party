@@ -639,13 +639,17 @@ function projLine() {
 function projMinor() {
   const m = S.minor || {}, q = m.q, now = db.now(), N = S.cfg.minorRounds, alive = minorAlive();
   const head0 = `<div class="ph"><div class="pe">${esc(stageOf('minor'))}${q ? ` · ROUND ${q.r} / ${N}` : ''}</div><div class="pt">${titleOf('minor')}</div><div class="ps">少数決サバイバル · 少ない方だけが生き残る</div></div>`;
-  if (!q) return head0 + `<div class="palive">生き残り <b>${alive.length}</b> 人</div>`;
+  // 生き残りと脱落者の一覧（このラウンドで脱落した人は目立たせる）
+  const board = () => { if (!m.players) return ''; const outs = minorPlayers().filter(k => m.out?.[k]).sort((a, b) => m.out[b] - m.out[a] || +sid(a) - +sid(b));
+    return `<div class="pboard"><div class="pbcol pbin"><div class="pbh">SURVIVORS · 生き残り <b>${alive.length}</b></div><div class="pbl">${alive.map(k => `<span><i>${esc(sid(k))}</i>${esc(name(k))}</span>`).join('') || '<em>—</em>'}</div></div>
+      <div class="pbcol pbout"><div class="pbh">OUT · 脱落 <b>${outs.length}</b></div><div class="pbl">${outs.map(k => `<span class="${q && m.out[k] === q.r ? 'now' : ''}"><i>${esc(sid(k))}</i>${esc(name(k))}<small>R${m.out[k]}</small></span>`).join('') || '<em>—</em>'}</div></div></div>`; };
+  if (!q) return head0 + board();
   const open = q.open && now < q.startAt + q.limit * 1000, res = m.res?.[q.rk], show = q.judged && res;
   const opt = c => { const n = res?.[c.toLowerCase()] ?? 0, win = show && res.win === c, lose = show && res.win && res.win !== c;
     const names = show && m.showNames ? Object.entries(res.pick || {}).filter(([, v]) => v === c).map(([k]) => `<span>${esc(sid(k))} ${esc(name(k))}</span>`).join('') : '';
     return `<div class="popt ${win ? 'win' : ''} ${lose ? 'lose' : ''}"><div class="pl">${c}</div><div class="ptx">${esc(c === 'A' ? q.a : q.b)}</div>${show ? `<div class="pcnt">${n}<small>人</small></div>` : ''}${names ? `<div class="pnames">${names}</div>` : ''}</div>`; };
   return head0 + (open ? `<div class="pclock" data-pclock="${q.startAt + q.limit * 1000}"></div>` : !q.judged ? `<div class="pclock up">集計中…</div>` : `<div class="pverdict">${res.win ? `${res.win} の方が少数！` : '同数 → 全員セーフ'}</div>`)
-    + `<div class="popts">${opt('A')}<div class="pvs">vs</div>${opt('B')}</div>` + (q.judged ? `<div class="palive">生き残り <b>${alive.length}</b> 人</div>` : '');
+    + `<div class="popts">${opt('A')}<div class="pvs">vs</div>${opt('B')}</div>` + (q.judged ? board() : '');
 }
 
 // ===== 本番：結果発表 =====
