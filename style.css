@@ -723,29 +723,50 @@ body.player .tile .nm { font-size: 10px; letter-spacing: .02em; }
 .proj .pbl em { opacity: .4; }
 
 /* ---- 抽選会の投影（Presents） ---- */
-.proj .lotwrap { display: grid; grid-template-columns: 1fr minmax(320px, 34vw); gap: 2.5vw; margin-top: 2vh; text-align: left; align-items: start; }
-.proj .lotl { font-family: "Cormorant Garamond", serif; letter-spacing: .35em; color: #e3cc95; font-size: clamp(14px, 1.4vw, 20px); margin-bottom: 8px; }
-.proj .lotnums { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1.4vw; align-items: start; }
-.proj .lnum { position: relative; border-radius: 18px; background: #fbfaf7; color: #143546; overflow: hidden; box-shadow: 0 12px 30px rgba(0, 0, 0, .3), inset 0 0 0 1px rgba(201, 169, 106, .5); transition: .5s; }
-.proj .lim { position: relative; aspect-ratio: 1; background: radial-gradient(circle at 50% 40%, #fff, #f1ebde); display: flex; align-items: center; justify-content: center; }
-.proj .lim img { width: 86%; height: 86%; object-fit: contain; }
-.proj .lim .lph { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
-.proj .lim .lph svg { width: 38%; height: 38%; color: #c9a96a; opacity: .6; }
-.proj .lno { position: absolute; top: 10px; left: 10px; min-width: 1.5em; height: 1.5em; padding: 0 .25em; border-radius: 999px; display: flex; align-items: center; justify-content: center;
-  font-family: "Playfair Display", serif; font-weight: 600; font-size: clamp(22px, 2.3vw, 38px); background: #143546; color: #e3cc95; box-shadow: 0 0 0 3px #e3cc95; }
-.proj .lout { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-family: "Cormorant Garamond", serif; font-style: italic; font-size: clamp(26px, 2.8vw, 44px); color: #b5566a; background: rgba(251, 250, 247, .55); transform: rotate(-12deg); letter-spacing: .1em; }
-.proj .lnb { padding: 10px 14px 12px; border-top: 1px solid rgba(201, 169, 106, .35); }
-.proj .lname { font-family: "Zen Old Mincho", serif; font-weight: 700; font-size: clamp(14px, 1.35vw, 21px); line-height: 1.3; min-height: 2.6em; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.proj .lcnt { display: flex; align-items: center; gap: 6px; margin-top: 6px; }
-.proj .ldots { flex: 1; display: flex; flex-wrap: wrap; gap: 4px; }
-.proj .ldots i { width: 10px; height: 10px; border-radius: 50%; background: rgba(20, 53, 70, .12); }
-.proj .ldots i.on { background: #c9a96a; }
-.proj .lcnt b { font-family: "Playfair Display", serif; font-size: clamp(20px, 2vw, 32px); }
-.proj .lcnt small { font-family: "Playfair Display", serif; font-size: 14px; opacity: .55; }
-.proj .lnum.gone { opacity: .45; filter: grayscale(1); transform: scale(.96); }
-.proj .lotrank { display: grid; grid-template-columns: 1fr 1fr; grid-auto-flow: column; grid-template-rows: auto repeat(15, auto); gap: 0 10px; }
-.proj .lotrank .lotl { grid-row: 1; grid-column: 1 / -1; }
-.proj .lo { display: flex; align-items: center; gap: 8px; padding: 4px 10px; margin-bottom: 4px; border-radius: 10px; background: rgba(255, 255, 255, .06); font-size: clamp(13px, 1.15vw, 18px); }
-.proj .lo .lr { width: 1.8em; font-family: "Playfair Display", serif; color: #e3cc95; }
-.proj .lo .li { font-family: "Playfair Display", serif; font-size: .85em; opacity: .7; }
-.proj .lo .lnm { flex: 1; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lotstage { position: absolute; inset: 0; padding: 2.4vh 2.6vw 2.6vh; overflow: hidden; display: flex; flex-direction: column;
+  background: radial-gradient(ellipse at 50% -10%, rgba(227, 204, 149, .22), transparent 55%), radial-gradient(ellipse at 50% 120%, rgba(181, 86, 106, .18), transparent 60%), linear-gradient(180deg, #0f2f3f, #081822); }
+.lotstage::before { content: ''; position: absolute; inset: 1.2vh 1.2vw; border: 1px solid rgba(227, 204, 149, .55); border-radius: 22px; pointer-events: none;
+  box-shadow: inset 0 0 0 5px rgba(8, 24, 34, .6), inset 0 0 0 6px rgba(227, 204, 149, .25); }
+.lsnow { position: absolute; inset: 0; pointer-events: none; opacity: .55;
+  background-image: radial-gradient(2px 2px at 20px 30px, #fff, transparent), radial-gradient(1.5px 1.5px at 80px 120px, #fff, transparent), radial-gradient(2.5px 2.5px at 150px 60px, rgba(255,255,255,.9), transparent), radial-gradient(1.5px 1.5px at 210px 170px, #fff, transparent), radial-gradient(2px 2px at 260px 90px, rgba(227,204,149,.9), transparent);
+  background-size: 300px 200px; animation: lsnow 22s linear infinite; }
+@keyframes lsnow { from { background-position: 0 0; } to { background-position: 60px 600px; } }
+.lothead { position: relative; display: flex; align-items: center; justify-content: center; gap: 2vw; }
+.ltitle { font-family: "Cormorant Garamond", serif; font-style: italic; font-weight: 500; font-size: clamp(54px, 7vw, 112px); line-height: 1; color: #f3dc9c;
+  text-shadow: 0 0 30px rgba(243, 220, 156, .35), 0 4px 0 rgba(0, 0, 0, .25); }
+.lorn { display: inline-flex; align-items: center; gap: 10px; color: #e3cc95; font-size: clamp(14px, 1.3vw, 20px); }
+.lorn i { display: block; width: clamp(40px, 6vw, 110px); height: 1px; background: linear-gradient(90deg, transparent, #e3cc95); }
+.lorn i:last-child { background: linear-gradient(90deg, #e3cc95, transparent); }
+.lsub { position: relative; text-align: center; font-family: "Cormorant Garamond", serif; letter-spacing: .5em; font-size: clamp(11px, 1vw, 15px); color: rgba(243, 220, 156, .75); margin: .6vh 0 2vh; }
+.proj .lotwrap { position: relative; flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr minmax(300px, 30vw); gap: 2vw; margin: 0; text-align: left; align-items: stretch; }
+.proj .lotnums { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-rows: 1fr 1fr; gap: 1.2vw; min-height: 0; }
+.lcard { position: relative; min-height: 0; display: flex; flex-direction: column; align-items: center; padding: 1.4vh .8vw 1.2vh; border-radius: 18px; color: #fff; text-align: center;
+  background: linear-gradient(180deg, rgba(255, 255, 255, .09), rgba(255, 255, 255, .03)); border: 1px solid rgba(227, 204, 149, .45);
+  box-shadow: 0 14px 40px rgba(0, 0, 0, .35), inset 0 1px 0 rgba(255, 255, 255, .12); transition: .6s; }
+.lcard .lno { font-family: "Playfair Display", serif; font-weight: 600; font-size: clamp(24px, 2.4vw, 40px); line-height: 1; color: #f3dc9c; }
+.lcard .lno small { font-family: "Cormorant Garamond", serif; font-style: italic; font-weight: 500; font-size: .55em; margin-right: 3px; opacity: .85; }
+.lcard .lim { position: relative; flex: 1; min-height: 0; width: 100%; margin: 1vh 0 .8vh; display: flex; align-items: center; justify-content: center; }
+.lcard .lim::before { content: ''; position: absolute; width: min(100%, 15vh); aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle, rgba(243, 220, 156, .28), rgba(243, 220, 156, 0) 70%); }
+.lcard .lim img { position: relative; max-width: 92%; max-height: 100%; object-fit: contain; border-radius: 10px; filter: drop-shadow(0 8px 16px rgba(0, 0, 0, .45)); }
+.lcard .lph { position: relative; display: flex; } .lcard .lph svg { width: min(9vh, 70px); height: min(9vh, 70px); color: #e3cc95; opacity: .75; }
+.lcard .lname { font-family: "Zen Old Mincho", serif; font-weight: 700; font-size: clamp(13px, 1.25vw, 20px); line-height: 1.3; min-height: 2.6em; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.lcard .lleft { display: flex; align-items: baseline; gap: 4px; margin-top: .6vh; padding: 3px 14px; border-radius: 999px; background: rgba(227, 204, 149, .14); border: 1px solid rgba(227, 204, 149, .45); }
+.lcard .lleft .lx { color: #e3cc95; font-size: 14px; }
+.lcard .lleft b { font-family: "Playfair Display", serif; font-weight: 600; font-size: clamp(18px, 1.7vw, 28px); color: #f3dc9c; line-height: 1.1; }
+.lcard .lleft .lof { font-family: "Playfair Display", serif; font-size: 13px; opacity: .6; }
+.lcard .lgone { font-family: "Cormorant Garamond", serif; letter-spacing: .25em; font-size: 13px; color: rgba(255, 255, 255, .7); }
+.lcard.gone { opacity: .38; filter: grayscale(.9); border-color: rgba(255, 255, 255, .15); box-shadow: none; }
+.lotrank { position: relative; min-height: 0; display: flex; flex-direction: column; padding: 1.6vh 1.2vw; border-radius: 18px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, .07), rgba(255, 255, 255, .02)); border: 1px solid rgba(227, 204, 149, .45); box-shadow: 0 14px 40px rgba(0, 0, 0, .35); }
+.lrh { display: flex; align-items: center; justify-content: center; gap: 12px; margin-bottom: 1.2vh; }
+.lrh span { font-family: "Cormorant Garamond", serif; font-style: italic; font-size: clamp(24px, 2.4vw, 38px); color: #f3dc9c; }
+.lrh .lorn i { width: clamp(20px, 2.5vw, 50px); }
+.lrcols { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 0 1.2vw; }
+.lrow { display: flex; align-items: center; gap: 8px; padding: .55vh 4px; border-bottom: 1px solid rgba(227, 204, 149, .14); color: #fff; font-size: clamp(12px, 1.05vw, 17px); }
+.lrow .lr { width: 1.9em; text-align: center; font-family: "Playfair Display", serif; font-weight: 600; color: #e3cc95; }
+.lrow .lnm { flex: 1; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lrow .li { font-family: "Playfair Display", serif; font-size: .8em; opacity: .5; }
+.lrow.top .lr { border-radius: 999px; color: #143546; }
+.lrow.t1 .lr { background: linear-gradient(135deg, #f7e3a6, #c9a96a); } .lrow.t2 .lr { background: linear-gradient(135deg, #eef1f4, #aab4bd); } .lrow.t3 .lr { background: linear-gradient(135deg, #e7b98f, #b07a4f); }
+.lrow.top .lnm { color: #f3dc9c; }
+.proj .pclose { z-index: 10; }

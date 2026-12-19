@@ -676,12 +676,20 @@ function pgLot() {
 }
 function projLot() {
   const nums = lotNums(), img = lot().img || {}, rk = ranking(users(), points(), S.ctime);
-  return `<div class="ph"><div class="pt"><em>Presents</em></div></div><div class="lotwrap">
-    <div class="lotnums">${nums.map(x => { const lf = lotLeft(x.k);
-      const nm = lot().names?.[x.k] || '';
-      return `<div class="lnum ${lf > 0 ? '' : 'gone'}"><div class="lim">${img[x.k] ? `<img src="${img[x.k]}" alt="">` : `<span class="lph">${ICON.gift}</span>`}<span class="lno">${x.no}</span>${lf > 0 ? '' : '<span class="lout">GONE</span>'}</div>
-        <div class="lnb"><div class="lname">${esc(nm) || '&nbsp;'}</div><div class="lcnt"><span class="ldots">${'<i class="on"></i>'.repeat(Math.min(lf, 12))}${'<i></i>'.repeat(Math.max(0, Math.min(x.count, 12) - Math.min(lf, 12)))}</span><b>${lf}</b><small>/ ${x.count}</small></div></div></div>`; }).join('')}</div>
-    <div class="lotrank"><div class="lotl">RANKING · 順位</div>${rk.map((r, i) => `<div class="lo"><span class="lr">${i + 1}</span><span class="li">${esc(sid(r.id))}</span><span class="lnm">${esc(name(r.id))}</span></div>`).join('')}</div></div>`;
+  const orn = '<span class="lorn"><i></i>✦<i></i></span>';
+  const cards = nums.map(x => { const lf = lotLeft(x.k), nm = lot().names?.[x.k] || '';
+    return `<div class="lcard ${lf > 0 ? '' : 'gone'}"><div class="lno"><small>No.</small>${x.no}</div>
+      <div class="lim">${img[x.k] ? `<img src="${img[x.k]}" alt="">` : `<span class="lph">${ICON.gift}</span>`}</div>
+      <div class="lname">${esc(nm) || '&nbsp;'}</div>
+      <div class="lleft">${lf > 0 ? `<span class="lx">×</span><b>${lf}</b><span class="lof">/ ${x.count}</span>` : '<span class="lgone">ALL GIVEN</span>'}</div></div>`; }).join('');
+  const half = Math.ceil(rk.length / 2);
+  const row = (r, i) => `<div class="lrow ${i < 3 ? 'top t' + (i + 1) : ''}"><span class="lr">${i + 1}</span><span class="lnm">${esc(name(r.id))}</span><span class="li">${esc(sid(r.id))}</span></div>`;
+  return `<div class="lotstage"><div class="lsnow"></div>
+    <div class="lothead">${orn}<div class="ltitle">Presents</div>${orn}</div>
+    <div class="lsub">MERRY CHRISTMAS · ZHOU LAB</div>
+    <div class="lotwrap"><div class="lotnums">${cards}</div>
+      <div class="lotrank"><div class="lrh">${orn}<span>Ranking</span>${orn}</div>
+        <div class="lrcols"><div>${rk.slice(0, half).map((r, i) => row(r, i)).join('')}</div><div>${rk.slice(half).map((r, i) => row(r, i + half)).join('')}</div></div></div></div></div>`;
 }
 
 // ===== 本番：結果発表 =====
