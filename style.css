@@ -725,14 +725,24 @@ body.player .tile .nm { font-size: 10px; letter-spacing: .02em; }
 /* ---- 抽選会の投影（Presents） ---- */
 .proj .lotwrap { display: grid; grid-template-columns: 1fr minmax(320px, 34vw); gap: 2.5vw; margin-top: 2vh; text-align: left; align-items: start; }
 .proj .lotl { font-family: "Cormorant Garamond", serif; letter-spacing: .35em; color: #e3cc95; font-size: clamp(14px, 1.4vw, 20px); margin-bottom: 8px; }
-.proj .lotnums { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 14px; align-items: start; }
-.proj .lnum { display: flex; flex-direction: column; border-radius: 16px; background: #fbfaf7; color: #143546; overflow: hidden; transition: .4s; }
-.proj .lnum img { width: 100%; aspect-ratio: 4 / 3; object-fit: contain; background: #fff; display: block; }
-.proj .lnb { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; padding: 8px 12px; }
-.proj .lnum b { font-family: "Playfair Display", serif; font-size: clamp(30px, 3.2vw, 50px); line-height: 1; }
-.proj .lnum small { color: #c9a96a; letter-spacing: 2px; font-size: 13px; }
-.proj .lnum.gone { opacity: .18; transform: scale(.94); filter: grayscale(1); }
-.proj .lnum.gone b { text-decoration: line-through; }
+.proj .lotnums { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1.4vw; align-items: start; }
+.proj .lnum { position: relative; border-radius: 18px; background: #fbfaf7; color: #143546; overflow: hidden; box-shadow: 0 12px 30px rgba(0, 0, 0, .3), inset 0 0 0 1px rgba(201, 169, 106, .5); transition: .5s; }
+.proj .lim { position: relative; aspect-ratio: 1; background: radial-gradient(circle at 50% 40%, #fff, #f1ebde); display: flex; align-items: center; justify-content: center; }
+.proj .lim img { width: 86%; height: 86%; object-fit: contain; }
+.proj .lim .lph { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
+.proj .lim .lph svg { width: 38%; height: 38%; color: #c9a96a; opacity: .6; }
+.proj .lno { position: absolute; top: 10px; left: 10px; min-width: 1.5em; height: 1.5em; padding: 0 .25em; border-radius: 999px; display: flex; align-items: center; justify-content: center;
+  font-family: "Playfair Display", serif; font-weight: 600; font-size: clamp(22px, 2.3vw, 38px); background: #143546; color: #e3cc95; box-shadow: 0 0 0 3px #e3cc95; }
+.proj .lout { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-family: "Cormorant Garamond", serif; font-style: italic; font-size: clamp(26px, 2.8vw, 44px); color: #b5566a; background: rgba(251, 250, 247, .55); transform: rotate(-12deg); letter-spacing: .1em; }
+.proj .lnb { padding: 10px 14px 12px; border-top: 1px solid rgba(201, 169, 106, .35); }
+.proj .lname { font-family: "Zen Old Mincho", serif; font-weight: 700; font-size: clamp(14px, 1.35vw, 21px); line-height: 1.3; min-height: 2.6em; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.proj .lcnt { display: flex; align-items: center; gap: 6px; margin-top: 6px; }
+.proj .ldots { flex: 1; display: flex; flex-wrap: wrap; gap: 4px; }
+.proj .ldots i { width: 10px; height: 10px; border-radius: 50%; background: rgba(20, 53, 70, .12); }
+.proj .ldots i.on { background: #c9a96a; }
+.proj .lcnt b { font-family: "Playfair Display", serif; font-size: clamp(20px, 2vw, 32px); }
+.proj .lcnt small { font-family: "Playfair Display", serif; font-size: 14px; opacity: .55; }
+.proj .lnum.gone { opacity: .45; filter: grayscale(1); transform: scale(.96); }
 .proj .lotrank { display: grid; grid-template-columns: 1fr 1fr; grid-auto-flow: column; grid-template-rows: auto repeat(15, auto); gap: 0 10px; }
 .proj .lotrank .lotl { grid-row: 1; grid-column: 1 / -1; }
 .proj .lo { display: flex; align-items: center; gap: 8px; padding: 4px 10px; margin-bottom: 4px; border-radius: 10px; background: rgba(255, 255, 255, .06); font-size: clamp(13px, 1.15vw, 18px); }

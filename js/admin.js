@@ -655,6 +655,7 @@ function projMinor() {
 // ===== 本番：抽選会（紙の抽選。景品の番号ごとに画像と残りの個数、右に最終順位） =====
 // lottery = { prizes: {n1: 個数}, left: {n1: 残り}, img: {n1: 画像} }
 const lot = () => S.lottery || {};
+// lottery.names = {n1: 景品名}
 const lotNums = () => Object.entries(lot().prizes || {}).map(([k, c]) => ({ k, no: +k.slice(1), count: +c || 0 })).sort((a, b) => a.no - b.no);
 const lotLeft = k => { const v = lot().left?.[k]; return v == null ? (+lot().prizes?.[k] || 0) : +v; };
 function pgLot() {
@@ -664,8 +665,9 @@ function pgLot() {
       ${step(1, '景品の番号と個数を登録', `<input id="lotprz" style="width:26em" placeholder="例：1:3, 2:2, 3:5（番号:個数）" value="${esc(nums.map(x => `${x.no}:${x.count}`).join(', '))}" data-keep>　<span class="hint">合計 ${total} 個</span>`, b('lotsave', '保存', '', 'main'), nums.length ? 'done' : 'now')}
       ${step(2, '番号ごとに画像を登録（下の表）', '画像は任意です。', '', nums.length && !Object.keys(img).length ? 'now' : '')}
       ${step(3, '投影画面を開く', 'タイトルは「Presents」。スマホには何も出ません。', projBtns('lot'), '')}</div>`
-    + box(`景品（残り ${left} / ${total} 個）`, nums.length ? `<div class="scroll"><table class="tbl"><tr><th>番号</th><th>画像</th><th>個数</th><th>残り</th><th></th></tr>
+    + box(`景品（残り ${left} / ${total} 個）`, nums.length ? `<div class="scroll"><table class="tbl"><tr><th>番号</th><th>景品名</th><th>画像</th><th>個数</th><th>残り</th><th></th></tr>
       ${nums.map(x => { const lf = lotLeft(x.k); return `<tr><td><b style="font-size:20px">${x.no}</b></td>
+        <td><input data-lotname="${x.k}" value="${esc(lot().names?.[x.k] || '')}" placeholder="例：ワイヤレスイヤホン" style="width:13em"></td>
         <td style="white-space:nowrap">${img[x.k] ? `<img src="${img[x.k]}" style="height:56px;border-radius:8px;vertical-align:middle;margin-right:8px">` : ''}<label class="ab">${img[x.k] ? '変更' : '画像を選ぶ'}<input type="file" accept="image/*" data-lotimg="${x.k}" hidden></label>${img[x.k] ? ' ' + b('lotimgdel', '消す', `data-n="${x.k}"`) : ''}</td>
         <td>${x.count}</td><td><b style="font-size:20px">${lf}</b></td>
         <td style="white-space:nowrap">${b('lotdec', '−1（出た）', `data-n="${x.k}" ${lf > 0 ? '' : 'disabled'}`, lf > 0 ? 'main' : '')} ${b('lotinc', '+1（戻す）', `data-n="${x.k}" ${lf < x.count ? '' : 'disabled'}`)}</td></tr>`; }).join('')}</table></div>`
@@ -676,7 +678,9 @@ function projLot() {
   const nums = lotNums(), img = lot().img || {}, rk = ranking(users(), points(), S.ctime);
   return `<div class="ph"><div class="pt"><em>Presents</em></div></div><div class="lotwrap">
     <div class="lotnums">${nums.map(x => { const lf = lotLeft(x.k);
-      return `<div class="lnum ${lf > 0 ? '' : 'gone'}">${img[x.k] ? `<img src="${img[x.k]}" alt="">` : ''}<div class="lnb"><b>${x.no}</b><small>${lf > 0 ? '●'.repeat(Math.min(lf, 10)) + (lf > 10 ? '+' : '') : ''}</small></div></div>`; }).join('')}</div>
+      const nm = lot().names?.[x.k] || '';
+      return `<div class="lnum ${lf > 0 ? '' : 'gone'}"><div class="lim">${img[x.k] ? `<img src="${img[x.k]}" alt="">` : `<span class="lph">${ICON.gift}</span>`}<span class="lno">${x.no}</span>${lf > 0 ? '' : '<span class="lout">GONE</span>'}</div>
+        <div class="lnb"><div class="lname">${esc(nm) || '&nbsp;'}</div><div class="lcnt"><span class="ldots">${'<i class="on"></i>'.repeat(Math.min(lf, 12))}${'<i></i>'.repeat(Math.max(0, Math.min(x.count, 12) - Math.min(lf, 12)))}</span><b>${lf}</b><small>/ ${x.count}</small></div></div></div>`; }).join('')}</div>
     <div class="lotrank"><div class="lotl">RANKING · 順位</div>${rk.map((r, i) => `<div class="lo"><span class="lr">${i + 1}</span><span class="li">${esc(sid(r.id))}</span><span class="lnm">${esc(name(r.id))}</span></div>`).join('')}</div></div>`;
 }
 
@@ -1207,6 +1211,7 @@ app.addEventListener('change', e => {
   if (e.target.dataset?.leader) setLeader(e.target.dataset.leader, e.target.value || null);
   if (e.target.dataset?.tname) db.set(`teams/${e.target.dataset.tname}/name`, e.target.value.trim().slice(0, 20) || null);
   if (e.target.id === 'linegenre') L.lineGenre = e.target.value;
+  if (e.target.dataset?.lotname) db.set(`lottery/names/${e.target.dataset.lotname}`, e.target.value.trim().slice(0, 30) || null);
   if (e.target.dataset?.lotimg && e.target.files?.[0]) compressImage(e.target.files[0], 600, 0.85).then(c => db.set(`lottery/img/${e.target.dataset.lotimg}`, c.data)).catch(err => alert('画像を読み込めませんでした：' + err));
   if (e.target.id === 'mnames') db.set('minor/showNames', e.target.checked);
 });
