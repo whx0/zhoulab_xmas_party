@@ -28,7 +28,7 @@ const S = { cfg: CFG_DEFAULT };
 const VID = { files: new Map(), el: null, key: null, url: null };   // 投影画面の動画（PCの中のファイル）
 const PROJ = new URLSearchParams(location.search).get('proj');   // 投影用ウィンドウ（?proj=line / ?proj=minor）
 const L = { page: localStorage.getItem('xmas_admin_page') || 'lobby', spotTeam: '', editQ: null, giftN: null, proj: PROJ };
-const KEYS = ['rules', 'timer', 'state', 'users', 'teams', 'pairs', 'points', 'ctime', 'config', 'presence', 'questions', 'r4items', 'tools', 'secret', 'spot', 'gift', 'results', 'line', 'minor'];
+const KEYS = ['rules', 'timer', 'state', 'users', 'teams', 'pairs', 'points', 'ctime', 'config', 'presence', 'questions', 'r4items', 'tools', 'secret', 'spot', 'gift', 'results', 'line', 'minor', 'lottery'];
 for (const k of KEYS) db.on(k, v => { S[k] = v || {}; if (k === 'config') S.cfg = { ...CFG_DEFAULT, ...(v || {}) }; render(); });
 db.on('assets/tools', v => { S.toolAssets = toArr(v); render(); });
 db.on('assets/spot', v => { S.spotAsset = v; render(); });
@@ -63,13 +63,13 @@ const box = (title, inner, extra = '') => `<div class="box"><h4>${title}${extra}
 const kpi = (k, v) => `<div class="kpi"><div class="k">${k}</div><div class="v">${v}</div></div>`;
 const PHASE_JA = { timer: 'タイマー', lobby: '待機（ID表示）', team: 'チーム作り', pair: 'ペア作り', quiz: '問題', tools: '道具選び', spot: '間違い探し', gift: 'プレゼントゲーム', line: 'おでこ整列', minor: '少数決サバイバル', quizintro: '個人戦（ルール）', end: '終了' };
 // ゲームの記録（参加者以外）
-const PLAY_DATA = { line: null, minor: null, mvotes: null, points: null, ctime: null, answers: null, results: null, questions: null, tools: null, spot: null, gift: null, teams: null, pairs: null, r4items: null, timer: null };
+const PLAY_DATA = { lottery: null, line: null, minor: null, mvotes: null, points: null, ctime: null, answers: null, results: null, questions: null, tools: null, spot: null, gift: null, teams: null, pairs: null, r4items: null, timer: null };
 const playerURL = () => location.href.replace(/admin\.html.*$/, '');
 
 const PAGES = [
   ['grp', '準備', 'prep'], ['q', '問題リスト'], ['mat', 'チーム戦の素材'], ['rules', '見出し・ルール'], ['cfg', '配点・設定'],
   ['grp', '本番', 'live'], ['lobby', '受付'], ['r1', '練習・個人戦'], ['team', 'チーム作り'], ['tools', 'チーム戦・NASAゲーム'], ['line', 'チーム戦・おでこ整列'],
-  ['minor', '少数決サバイバル'], ['final', '結果発表'],
+  ['minor', '少数決サバイバル'], ['final', '結果発表'], ['lot', '抽選会'],
   ['grp', 'ツール', 'tool'], ['timer', 'タイマー'], ['people', '参加者・チーム'], ['score', '得点の修正'],
   // 間違い探し・ペア作り・プレゼントゲーム・一発逆転はページから外した（コードは下に残してある）
 ];
@@ -98,7 +98,7 @@ function render() {
     <span class="pill">接続中 <b>${Object.keys(S.presence || {}).length}</b> / 登録 <b>${uids().length}</b></span>
     ${MOCK ? '<span class="pill test">ローカルお試しモード</span>' : ''}${S.cfg.testMode ? '<span class="pill test">テストモード ON</span>' : ''}
     ${MOCK ? '' : `<span class="hint" style="margin-left:auto">${esc(auth.user()?.email || '')} ${b('logout', 'ログアウト')}</span>`}</div>`;
-  const PG = { line: pgLine, minor: pgMinor, rules: pgRules, timer: pgTimer, q: pgQ, mat: pgMat, cfg: pgCfg, lobby: pgLobby, r1: pgR1, team: pgTeam, tools: pgTools, spot: pgSpot, pair: pgPair, gift: pgGift, r4: pgR4, final: pgFinal, people: pgPeople, score: pgScore };
+  const PG = { lot: pgLot, line: pgLine, minor: pgMinor, rules: pgRules, timer: pgTimer, q: pgQ, mat: pgMat, cfg: pgCfg, lobby: pgLobby, r1: pgR1, team: pgTeam, tools: pgTools, spot: pgSpot, pair: pgPair, gift: pgGift, r4: pgR4, final: pgFinal, people: pgPeople, score: pgScore };
   const flow = PAGES.filter(p => p[0] !== 'grp'), liveKeys = groups.find(g => g.gk === 'live').items.map(x => x[0]);
   const idx = liveKeys.indexOf(L.page), next = idx >= 0 && idx < liveKeys.length - 1 ? flow.find(p => p[0] === liveKeys[idx + 1]) : null;
   const crumb = `<div class="crumb"><span class="gp">${esc(pgLabel.replace(/（.*）/, ''))}</span><span class="cn">${pgNo}</span></div>`;
@@ -486,7 +486,7 @@ function pgMinor() {
 // ===== 投影画面（プロジェクター用） =====
 function projView() {
   const kind = L.proj, close = PROJ ? '' : `<button class="pclose" data-act="projclose">✕ 閉じる</button>`;
-  return `<div class="proj ${kind === 'quiz' ? 'pquiz' : ''}">${close}${kind === 'line' ? projLine() : kind === 'quiz' ? projQuiz() : kind === 'timer' ? projTimer() : kind === 'team' ? projTeam() : kind === 'nasa' ? projNasa() : kind === 'final' ? projFinal() : projMinor()}</div>`;
+  return `<div class="proj ${kind === 'quiz' ? 'pquiz' : ''}">${close}${kind === 'line' ? projLine() : kind === 'quiz' ? projQuiz() : kind === 'timer' ? projTimer() : kind === 'team' ? projTeam() : kind === 'nasa' ? projNasa() : kind === 'final' ? projFinal() : kind === 'lot' ? projLot() : projMinor()}</div>`;
 }
 const mmss = ms => { const s2 = Math.max(0, Math.ceil(ms / 1000)); return `${Math.floor(s2 / 60)}:${String(s2 % 60).padStart(2, '0')}`; };
 // ---- 個人戦の投影：動画（任意）＋回答した人 ----
@@ -650,6 +650,40 @@ function projMinor() {
     return `<div class="popt ${win ? 'win' : ''} ${lose ? 'lose' : ''}"><div class="pl">${c}</div><div class="ptx">${esc(c === 'A' ? q.a : q.b)}</div>${show ? `<div class="pcnt">${n}<small>人</small></div>` : ''}${names ? `<div class="pnames">${names}</div>` : ''}</div>`; };
   return head0 + (open ? `<div class="pclock" data-pclock="${q.startAt + q.limit * 1000}"></div>` : !q.judged ? `<div class="pclock up">集計中…</div>` : `<div class="pverdict">${res.win ? `${res.win} の方が少数！` : '同数 → 全員セーフ'}</div>`)
     + `<div class="popts">${opt('A')}<div class="pvs">vs</div>${opt('B')}</div>` + (q.judged ? board() : '');
+}
+
+// ===== 本番：抽選会（紙の抽選。順位の順に引き、出た番号を消していく） =====
+// lottery = { prizes: {n1: 個数}, order: [順位順の参加者ID], draws: {参加者ID: 番号}, log: [参加者ID…] }
+const lot = () => S.lottery || {};
+const lotNums = () => Object.entries(lot().prizes || {}).map(([k, c]) => ({ k, no: +k.slice(1), count: +c || 0 })).sort((a, b) => a.no - b.no);
+const lotLeft = k => { const used = Object.values(lot().draws || {}).filter(v => v === k).length; return (+(lot().prizes || {})[k] || 0) - used; };
+const lotNext = () => (lot().order || []).find(k => !lot().draws?.[k] && !lot().skip?.[k]);
+function pgLot() {
+  const L0 = lot(), nums = lotNums(), order = L0.order || [], draws = L0.draws || {}, next = lotNext();
+  const total = nums.reduce((a, x) => a + x.count, 0), done = Object.keys(draws).length;
+  return head('抽選会', '結果発表のあと、最終順位の順に紙の抽選を引きます。出た番号を押すと、その人の番号として記録され、投影画面の番号の残りが減ります（なくなった番号は消えます）。')
+    + `<div class="steps">
+      ${step(1, '景品の番号と個数を登録', `<input id="lotprz" style="width:26em" placeholder="例：1:3, 2:2, 3:5（番号:個数）" value="${esc(nums.map(x => `${x.no}:${x.count}`).join(', '))}" data-keep>　<span class="hint">合計 ${total} 個</span>`, b('lotsave', '保存', '', 'main'), nums.length ? 'done' : 'now')}
+      ${step(2, '最終順位で引く順番を確定', order.length ? `${order.length} 人で確定済み（そのあとの得点の変化は反映しません）` : 'いまの最終順位で、引く順番を固定します。', b('lotorder', order.length ? '順位を取り直す' : '▶ 順番を確定', '', order.length ? '' : 'main'), order.length ? 'done' : nums.length ? 'now' : '')}
+      ${step(3, '投影画面を開く', 'タイトルは「Presents」、ルールは出しません。スマホには何も出ません。', projBtns('lot'), '')}</div>`
+    + (order.length ? box(next ? `いま引く人：${order.indexOf(next) + 1}位　${who(next)}` : '🎉 全員引きました', next
+        ? `<p class="hint">引いた番号を押してください（残りがある番号だけ押せます）。</p><div class="rowf" style="gap:8px">${nums.map(x => { const left = lotLeft(x.k);
+            return b('lotdraw', `${x.no}　<small>残り${left}</small>`, `data-n="${x.k}" ${left > 0 ? '' : 'disabled'}`, left > 0 ? 'main' : ''); }).join(' ')}</div>
+          <div style="margin-top:10px">${b('lotskip', 'この人を飛ばす（あとで引く）')} ${(L0.log || []).length ? b('lotundo', '↶ 1つ戻す') : ''}</div>`
+        : `${(L0.log || []).length ? b('lotundo', '↶ 1つ戻す') : ''}`) : '')
+    + (order.length ? box(`引く順番（${done} / ${order.length} 人）`, `<div class="scroll"><table class="tbl"><tr><th>順位</th><th>参加者</th><th>番号</th><th></th></tr>
+      ${order.map((k, i) => `<tr class="${k === next ? 'sel' : ''}"><td>${i + 1}</td><td>${who(k)}</td><td>${draws[k] ? `<b style="font-size:18px">${draws[k].slice(1)}</b>` : L0.skip?.[k] ? '<span class="muted">飛ばし中</span>' : '—'}</td>
+        <td>${L0.skip?.[k] && !draws[k] ? b('lotunskip', '戻す', `data-u="${k}"`) : ''}</td></tr>`).join('')}</table></div>`) : '')
+    + box('リセット', b('lotreset', '↺ 抽選会をリセット（番号の登録は残す）', '', 'warn'));
+}
+function projLot() {
+  const L0 = lot(), nums = lotNums(), order = L0.order || [], draws = L0.draws || {}, next = lotNext();
+  const head0 = `<div class="ph"><div class="pt"><em>Presents</em></div></div>`;
+  const cur = next ? `<div class="lotnow"><div class="lotl">NOW · ${order.indexOf(next) + 1}</div><div class="lotn"><span>${esc(sid(next))}</span>${esc(name(next))}</div></div>` : (order.length ? `<div class="lotnow"><div class="lotn">Merry Christmas!</div></div>` : '');
+  return head0 + `<div class="lotwrap"><div class="lotleft">${cur}
+      <div class="lotorder">${order.map((k, i) => `<div class="lo ${k === next ? 'now' : draws[k] ? 'done' : ''}"><span class="lr">${i + 1}</span><span class="li">${esc(sid(k))}</span><span class="lnm">${esc(name(k))}</span><span class="ld">${draws[k] ? draws[k].slice(1) : ''}</span></div>`).join('')}</div></div>
+    <div class="lotright"><div class="lotl">PRESENTS LEFT</div><div class="lotnums">${nums.map(x => { const left = lotLeft(x.k);
+      return `<div class="lnum ${left > 0 ? '' : 'gone'}"><b>${x.no}</b><small>${left > 0 ? '●'.repeat(Math.min(left, 10)) + (left > 10 ? '+' : '') : ''}</small></div>`; }).join('')}</div></div></div>`;
 }
 
 // ===== 本番：結果発表 =====
@@ -893,6 +927,27 @@ const ACT = {
     const up = { [`teams/${tid}`]: null }; for (const k of Object.keys(t.members || {})) up[`users/${k}/team`] = null;
     await db.update('', up);
   },
+  async lotsave() {
+    const pr = {}; for (const part of String(val('lotprz') || '').split(/[,、\n]+/)) { const m = part.trim().match(/^(\d+)\s*[:：x×]\s*(\d+)$/) || part.trim().match(/^(\d+)$/); if (m) pr['n' + (+m[1])] = +(m[2] ?? 1); }
+    if (!Object.keys(pr).length) return alert('「番号:個数」の形で入れてください（例：1:3, 2:2）');
+    await db.set('lottery/prizes', pr);
+  },
+  async lotorder() {
+    if (Object.keys(lot().draws || {}).length && !confirm('もう引いた記録があります。順番を取り直すと、引いた記録も消えます。よいですか？')) return;
+    const rk = ranking(users(), points(), S.ctime).map(r => r.id);
+    await db.update('lottery', { order: rk, draws: null, log: null, skip: null });
+  },
+  async lotdraw(el) {
+    const k = lotNext(); if (!k || lotLeft(el.dataset.n) <= 0) return;
+    await db.update('lottery', { [`draws/${k}`]: el.dataset.n, log: [...(lot().log || []), k] });
+  },
+  lotskip: () => { const k = lotNext(); return k && db.set(`lottery/skip/${k}`, true); },
+  lotunskip: el => db.set(`lottery/skip/${el.dataset.u}`, null),
+  async lotundo() {
+    const log = [...(lot().log || [])], k = log.pop(); if (!k) return;
+    await db.update('lottery', { [`draws/${k}`]: null, log: log.length ? log : null });
+  },
+  lotreset: () => confirm('抽選会の記録（順番・引いた番号）を消しますか？') && db.update('lottery', { order: null, draws: null, log: null, skip: null }),
   teamtimer: el => { const n = db.now(); return setState(el.dataset.v === '1' ? { teamTimerStart: n, teamTimerEnd: n + (+val('teammin') || 3) * 60000 } : { teamTimerEnd: null }); },
   nasashow: el => setState({ nasaShow: +el.dataset.v }),
   finshow: () => setState({ finalShow: !S.state?.finalShow }),
