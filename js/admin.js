@@ -455,7 +455,7 @@ const minorPlayers = () => Object.keys(S.minor?.players || {}).sort();
 const minorAlive = () => minorPlayers().filter(k => !S.minor?.out?.[k]);
 function pgMinor() {
   const m = S.minor || {}, q = m.q, now = db.now(), N = S.cfg.minorRounds, list = mlist();
-  const ready = !!m.players, open = q?.open && now < q.startAt + q.limit * 1000, round = m.round || 0;
+  const ready = !!(m.players || m.ready), open = q?.open && now < q.startAt + q.limit * 1000, round = m.round || 0;
   const res = q && m.res?.[q.rk], alive = minorAlive(), graded = !!S.results?.r3minor;
   const voted = Object.keys(S.votes || {}).length;
   const unused = list.filter(([k]) => !m.used?.[k]);
@@ -627,7 +627,7 @@ function projTimer() {
 }
 function projLine() {
   const st = S.state || {}, now = db.now(), tid = st.lineTeam, r = tid ? lineRun(tid) : {}, hint = r.hint || 0;
-  const head0 = `<div class="ph"><div class="pe">${esc(stageOf('line'))}</div><div class="pt">${titleOf('line')}</div><div class="ps">おでこ整列 · 小さい順に並ぼう</div></div>`;
+  const head0 = `<div class="ph"><div class="pt"><em>Lineup</em></div><div class="ps">小さい順に並ぼう</div></div>`;
   if (!tid || !S.teams?.[tid]) return head0;
   const open = r.open && now < (r.endAt || 0);
   const clock = open ? `<div class="pclock" data-pclock="${r.endAt}"></div>` : r.startAt ? `<div class="pclock up">TIME UP</div>` : r.dealAt ? `<div class="pclock up">READY</div>` : '';
@@ -814,10 +814,11 @@ async function unpair(pid) {
 }
 async function minorAsk(qid) {
   const m = S.minor || {}, x = S.secret?.mlist?.[qid]; if (!x) return;
-  if (!m.players) return alert('先に「準備する」を押してください');
+  if (!m.players && !m.ready) return alert('先に「準備する」を押してください');
   if (m.q?.open) return alert('いまの問題が締め切られてから出題してください');
   if (m.q && !m.q.judged) return alert('集計が終わるまで少し待ってください');
   if (m.used?.[qid] && !confirm('この問題はもう出しました。もう一度出しますか？')) return;
+  if (!(m.round || 0)) { const add = uids().filter(k => !m.players?.[k]); if (add.length) await db.update('minor', Object.fromEntries(add.map(k => [`players/${k}`, true]))); }   // 第1問の前に来た人も参加者に入れる
   const r = (m.round || 0) + 1, rk = 'r' + r, limit = Math.max(3, +val('minorsec') || S.cfg.minorSec);
   await db.set('mvotes/' + rk, null);
   await db.update('minor', { round: r, [`used/${qid}`]: r, q: { rk, r, qid, a: x.a, b: x.b, limit, open: true, judged: false, startAt: TS }, ended: null });
@@ -1099,8 +1100,8 @@ const ACT = {
     const up = {}; mlist().filter(([k]) => k !== el.dataset.m).forEach(([k], i) => { up[`${k}/no`] = i + 1; }); if (Object.keys(up).length) await db.update('secret/mlist', up);
   },
   async minorinit() {
-    if (S.minor?.players && !confirm('少数決をはじめからやり直しますか？（全員が生き残りに戻り、少数決の得点も消えます）')) return;
-    await db.set('minor', { players: Object.fromEntries(uids().map(k => [k, true])), round: 0, showNames: !!S.minor?.showNames });
+    if ((S.minor?.players || S.minor?.ready) && !confirm('少数決をはじめからやり直しますか？（全員が生き残りに戻り、少数決の得点も消えます）')) return;
+    await db.set('minor', { ready: true, players: Object.fromEntries(uids().map(k => [k, true])), round: 0, showNames: !!S.minor?.showNames });   // 参加者が0人でも出題できるように ready を立てる
     await db.set('mvotes', null); await setPoints('r3minor', {}); await db.set('results/r3minor', null);
     await setState({ phase: 'minor', result: null });
   },

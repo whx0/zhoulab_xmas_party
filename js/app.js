@@ -336,7 +336,7 @@ function viewMinor() {
   const tag = q ? `<div class="meta"><span class="t">${t('roundOf', { n: q.r, m: N })}</span></div>` : '';
   const res = q && m.res?.[q.rk];
   const outR = m.out?.[me], player = !!m.players?.[me];
-  if (!m.players) return h + rtop('minor', { n: N }) + bottom(waiting('READY', t('waitNext')));
+  if (!m.players && !m.ready) return h + rtop('minor', { n: N }) + bottom(waiting('READY', t('waitNext')));
   if (!player || outR) {
     return h + tag + `<div class="outcard"><div class="ot">OUT</div><div class="oj">${t('outTitle')} · ${t('sitDown')}</div>${outR ? `<div class="on">${t('outAt', { n: outR })}</div>` : ''}</div>`
       + (res && q.judged ? minorCounts(res, res.win) : '') + bottom(waiting(m.ended ? 'FINISHED' : 'WATCHING', m.ended ? t('waitResult') : t('waitRound')));
